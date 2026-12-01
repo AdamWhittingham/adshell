@@ -19,6 +19,8 @@ notify ack        # stop a repeating urgent alert
 notify log [N]    # show the last N notifications
 ```
 
+Inside tmux, `notify` also colours the index of your tmux window in the status bar: green for `info` (it clears when the user looks at the window) and red for `urgent` (it clears when the dialog is dismissed or `notify ack` runs). So run `notify` from your own session, not from a separate tmux pane.
+
 ## Writing the message
 
 - Put what the user must act on first, with the evidence: "5xx rate 4% since #1234 deployed (was 0.1%)" is better than "telemetry alert".
