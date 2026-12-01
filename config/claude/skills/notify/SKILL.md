@@ -19,7 +19,7 @@ notify ack        # stop a repeating urgent alert
 notify log [N]    # show the last N notifications
 ```
 
-Inside tmux, `notify` also marks your tmux window in the status bar: the tab turns white on green for `info` (it clears when the user looks at the window) and white on red for `urgent` (it clears when the dialog is dismissed or `notify ack` runs). The tmux switcher shows a dot and name in the same colour. So run `notify` from your own session, not from a separate tmux pane.
+Inside tmux, `notify` also marks your tmux window in the status bar: the tab turns white on green for `info` (it clears when the user looks at the window or sends a prompt in it) and white on red for `urgent` (it clears when the dialog is dismissed or `notify ack` runs). The tmux switcher shows a dot and name in the same colour. So run `notify` from your own session, not from a separate tmux pane.
 
 ## Writing the message
 
