@@ -1,0 +1,142 @@
+#!/bin/bash
+# Tell the user that something happened, at one of two levels.
+#
+#   notify info   MESSAGE [--title T] [--url U]   Banner and soft sound. Goes away
+#                                                 by itself; stays in Notification
+#                                                 Centre.
+#   notify urgent MESSAGE [--title T] [--url U]   Banner, plus a dialog that stays
+#                                                 on screen, plus a sound and spoken
+#                                                 message that repeat until the
+#                                                 dialog is dismissed.
+#   notify ack                                    Stop the repeating urgent sound.
+#   notify log [N]                                Show the last N notifications.
+#   notify seen                                   Clear an info mark on this tmux
+#                                                 window (for a Claude Code
+#                                                 UserPromptSubmit hook).
+#
+# --url adds an "Open" button to the urgent dialog. Every notification is
+# logged to ~/.local/state/notify/log, so a missed one can be found again.
+#
+# Inside tmux, the calling window is also marked with the @notify window
+# option, which ~/.tmux-config/tmux.conf shows in the status bar. An info mark
+# clears when the window is looked at; an urgent mark clears with the dialog.
+
+set -u
+
+STATE_DIR="$HOME/.local/state/notify"
+LOG="$STATE_DIR/log"
+REPEAT_SECONDS=30
+REPEAT_LIMIT=60 # 30 minutes at most
+
+usage() {
+  sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+  exit 1
+}
+
+banner() { # title message sound
+  osascript - "$@" <<'EOF' >/dev/null 2>&1
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv) sound name (item 3 of argv)
+end run
+EOF
+}
+
+dialog() { # title message url (run in the background, so exec is safe)
+  exec osascript - "$@" <<'EOF' 2>/dev/null
+on run argv
+  set {t, m, u} to argv
+  if u is "" then
+    set btns to {"Dismiss"}
+  else
+    set btns to {"Open", "Dismiss"}
+  end if
+  tell application "System Events"
+    activate
+    set r to display alert t message m as critical buttons btns default button "Dismiss"
+  end tell
+  if button returned of r is "Open" then open location u
+end run
+EOF
+}
+
+mark() { # level, or nothing to clear
+  [ -n "${TMUX_PANE:-}" ] || return 0
+  if [ -n "${1:-}" ]; then
+    tmux set -w -t "$TMUX_PANE" @notify "$1"
+  else
+    tmux set -wu -t "$TMUX_PANE" @notify
+  fi
+}
+
+ack() {
+  [ -f "$STATE_DIR/urgent.pid" ] || return 0
+  local pid
+  pid=$(cat "$STATE_DIR/urgent.pid")
+  kill "$pid" 2>/dev/null
+  pkill -P "$pid" 2>/dev/null # the dialog, and any sound playing now
+  rm -f "$STATE_DIR/urgent.pid"
+  [ -f "$STATE_DIR/urgent.pane" ] && tmux set -wu -t "$(cat "$STATE_DIR/urgent.pane")" @notify 2>/dev/null
+  rm -f "$STATE_DIR/urgent.pane"
+}
+
+level=${1:-}
+shift || true
+
+case "$level" in
+  ack) ack; exit 0 ;;
+  log) tail -n "${1:-20}" "$LOG" 2>/dev/null; exit 0 ;;
+  seen)
+    [ -n "${TMUX_PANE:-}" ] && [ "$(tmux show -wv -t "$TMUX_PANE" @notify 2>/dev/null)" = info ] && mark
+    exit 0
+    ;;
+  info|urgent) ;;
+  *) usage ;;
+esac
+
+message=""
+title="Claude"
+url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --title) title=$2; shift 2 ;;
+    --url) url=$2; shift 2 ;;
+    *) message=${message:+$message }$1; shift ;;
+  esac
+done
+[ -n "$message" ] || usage
+
+mkdir -p "$STATE_DIR"
+printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$level" "$title" "$message" "$url" >>"$LOG"
+
+if [ "$level" = info ]; then
+  banner "$title" "$message" Glass
+  # Do not hide an urgent mark that is still waiting
+  [ -n "${TMUX_PANE:-}" ] && [ "$(tmux show -wv -t "$TMUX_PANE" @notify 2>/dev/null)" = urgent ] || mark info
+  exit 0
+fi
+
+banner "$title" "$message" Sosumi
+ack # one urgent alert at a time
+mark urgent
+[ -n "${TMUX_PANE:-}" ] && echo "$TMUX_PANE" >"$STATE_DIR/urgent.pane"
+
+# The dialog and the repeating sound run in the background, so the caller
+# does not wait for the user.
+(
+  dialog "$title" "$message" "$url" &
+  dialog_pid=$!
+  # On ack, ack clears the mark, so that a later urgent mark is not cleared here
+  trap 'trap - EXIT; kill $dialog_pid 2>/dev/null; exit 0' TERM
+  trap 'wait $dialog_pid 2>/dev/null; mark' EXIT
+  for _ in $(seq "$REPEAT_LIMIT"); do
+    kill -0 "$dialog_pid" 2>/dev/null || break
+    afplay /System/Library/Sounds/Sosumi.aiff
+    say "$title. $message"
+    for _ in $(seq "$REPEAT_SECONDS"); do
+      kill -0 "$dialog_pid" 2>/dev/null || break 2
+      sleep 1
+    done
+  done
+  rm -f "$STATE_DIR/urgent.pid" "$STATE_DIR/urgent.pane"
+) >/dev/null 2>&1 </dev/null &
+echo $! >"$STATE_DIR/urgent.pid"

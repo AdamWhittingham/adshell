@@ -110,11 +110,21 @@ setup_claude(){
     ln -sf ~/.adshell/config/claude/$f ~/.claude/$f
   done
 
-  # Work and home settings differ, so only overwrite the status line
+  # Work and home settings differ, so only overwrite the status line and add
+  # the adshell hooks (replacing an earlier copy of each, keeping other hooks)
   settings=~/.claude/settings.json
   [ -L "$settings" ] && rm "$settings"
   [ -f "$settings" ] || echo '{}' > "$settings"
-  jq '.statusLine = {"type": "command", "command": "~/.claude/statusline-command.sh"}' "$settings" > "$settings.tmp" \
+  jq \
+    --arg snapshot '[ -n "$TMUX" ] && "$HOME/.adshell/bin/tmux-snapshot" autosave; true' \
+    --arg seen '[ -n "$TMUX" ] && "$HOME/.adshell/bin/notify" seen; true' \
+    'def hook(event; cmd):
+       .hooks[event] = [.hooks[event][]? | select(any(.hooks[]?; .command == cmd) | not)]
+         + [{"hooks": [{"type": "command", "command": cmd}]}];
+     .statusLine = {"type": "command", "command": "~/.claude/statusline-command.sh"}
+     | hook("SessionStart"; $snapshot)
+     | hook("UserPromptSubmit"; $seen)' \
+    "$settings" > "$settings.tmp" \
     && mv "$settings.tmp" "$settings"
 
   for skill in ~/.adshell/config/claude/skills/*; do
