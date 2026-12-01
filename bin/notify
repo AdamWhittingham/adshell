@@ -1,0 +1,111 @@
+#!/bin/bash
+# Tell the user that something happened, at one of two levels.
+#
+#   notify info   MESSAGE [--title T] [--url U]   Banner and soft sound. Goes away
+#                                                 by itself; stays in Notification
+#                                                 Centre.
+#   notify urgent MESSAGE [--title T] [--url U]   Banner, plus a dialog that stays
+#                                                 on screen, plus a sound and spoken
+#                                                 message that repeat until the
+#                                                 dialog is dismissed.
+#   notify ack                                    Stop the repeating urgent sound.
+#   notify log [N]                                Show the last N notifications.
+#
+# --url adds an "Open" button to the urgent dialog. Every notification is
+# logged to ~/.local/state/notify/log, so a missed one can be found again.
+
+set -u
+
+STATE_DIR="$HOME/.local/state/notify"
+LOG="$STATE_DIR/log"
+REPEAT_SECONDS=30
+REPEAT_LIMIT=60 # 30 minutes at most
+
+usage() {
+  sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+  exit 1
+}
+
+banner() { # title message sound
+  osascript - "$@" <<'EOF' >/dev/null 2>&1
+on run argv
+  display notification (item 2 of argv) with title (item 1 of argv) sound name (item 3 of argv)
+end run
+EOF
+}
+
+dialog() { # title message url
+  osascript - "$@" <<'EOF' 2>/dev/null
+on run argv
+  set {t, m, u} to argv
+  if u is "" then
+    set btns to {"Dismiss"}
+  else
+    set btns to {"Open", "Dismiss"}
+  end if
+  tell application "System Events"
+    activate
+    set r to display alert t message m as critical buttons btns default button "Dismiss"
+  end tell
+  if button returned of r is "Open" then open location u
+end run
+EOF
+}
+
+ack() {
+  [ -f "$STATE_DIR/urgent.pid" ] || return 0
+  kill "$(cat "$STATE_DIR/urgent.pid")" 2>/dev/null
+  rm -f "$STATE_DIR/urgent.pid"
+}
+
+level=${1:-}
+shift || true
+
+case "$level" in
+  ack) ack; exit 0 ;;
+  log) tail -n "${1:-20}" "$LOG" 2>/dev/null; exit 0 ;;
+  info|urgent) ;;
+  *) usage ;;
+esac
+
+message=""
+title="Claude"
+url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --title) title=$2; shift 2 ;;
+    --url) url=$2; shift 2 ;;
+    *) message=${message:+$message }$1; shift ;;
+  esac
+done
+[ -n "$message" ] || usage
+
+mkdir -p "$STATE_DIR"
+printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$level" "$title" "$message" "$url" >>"$LOG"
+
+if [ "$level" = info ]; then
+  banner "$title" "$message" Glass
+  exit 0
+fi
+
+banner "$title" "$message" Sosumi
+ack # one urgent alert at a time
+
+# The dialog and the repeating sound run in the background, so the caller
+# does not wait for the user.
+(
+  dialog "$title" "$message" "$url" &
+  dialog_pid=$!
+  trap 'kill $dialog_pid 2>/dev/null; exit 0' TERM
+  for _ in $(seq "$REPEAT_LIMIT"); do
+    kill -0 "$dialog_pid" 2>/dev/null || break
+    afplay /System/Library/Sounds/Sosumi.aiff
+    say "$title. $message"
+    for _ in $(seq "$REPEAT_SECONDS"); do
+      kill -0 "$dialog_pid" 2>/dev/null || break 2
+      sleep 1
+    done
+  done
+  rm -f "$STATE_DIR/urgent.pid"
+) >/dev/null 2>&1 </dev/null &
+echo $! >"$STATE_DIR/urgent.pid"
