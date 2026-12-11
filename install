@@ -10,7 +10,7 @@ append_to_file() {
 }
 
 i_use_arch_btw() {
-  uname -a | grep -q archlinux
+  uname -a | grep -qE 'archlinux|cachyos'
 }
 
 install_dependencies() {
