@@ -1,0 +1,15 @@
+# Packages for Arch based systems which are only in the AUR, installed with paru.
+# One package per line. This mirrors the Brewfile where pacman has no package.
+
+# Dev tools
+asdf-vm
+
+# Better terminal tools
+rpl
+witr
+
+# Better fonts for dev
+otf-hasklig
+
+# Handy Dev tooling
+vscode-langservers-extracted

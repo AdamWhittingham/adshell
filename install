@@ -24,6 +24,22 @@ install_dependencies() {
 install_dependencies_via_pacman() {
   echo "Installing favourite apps with pacman"
   sudo pacman -Syu --needed $(sed -e 's/#.*//' ~/.adshell/Pacfile)
+
+  type paru >/dev/null 2>&1 || install_paru
+  echo "Installing favourite apps from the AUR with paru"
+  paru -S --needed $(sed -e 's/#.*//' ~/.adshell/Aurfile)
+}
+
+install_paru() {
+  echo "Installing paru"
+  # CachyOS has paru in its repos, but Arch needs it built from the AUR
+  if pacman -Si paru >/dev/null 2>&1; then
+    sudo pacman -S --needed paru
+  else
+    build=$(mktemp -d)
+    git clone https://aur.archlinux.org/paru-bin.git "$build" && (cd "$build" && makepkg -si)
+    rm -rf "$build"
+  fi
 }
 
 install_dependencies_via_brew() {
@@ -83,6 +99,8 @@ set_login_shell(){
 
 setup_asdf(){
   echo "Installing ASDF"
+  # The shell running this script may not have loaded adshell's PATH yet
+  export PATH=~/.asdf/shims:$PATH
   ln -s ~/.adshell/asdf/asdfrc ~/.asdfrc &>/dev/null
   ln -s ~/.adshell/asdf/default-gems ~/.default-gems &>/dev/null
   ln -s ~/.adshell/asdf/default-npm-packages ~/.default-npm-packages &>/dev/null

@@ -2,6 +2,7 @@
 # One package per line. This mirrors the Brewfile where pacman has the package.
 
 # Dev tools
+base-devel
 curl
 fzf
 ghostty
@@ -11,6 +12,9 @@ neovim
 tmux
 tuicr
 zsh
+
+# Needed by asdf to build Ruby
+libyaml
 
 # Better terminal tools
 bat
