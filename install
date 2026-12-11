@@ -65,6 +65,22 @@ source_custom(){
   append_to_file "$source_cmd" $HOME/.zshrc
 }
 
+login_shell(){
+  if type getent >/dev/null 2>&1; then
+    getent passwd "$USER" | cut -d: -f7
+  else
+    dscl . -read "$HOME" UserShell | awk '{print $2}'
+  fi
+}
+
+set_login_shell(){
+  zsh_path=$(command -v zsh) || return
+  if [ "$(basename "$(login_shell)")" != "zsh" ]; then
+    echo "Setting login shell to $zsh_path"
+    chsh -s "$zsh_path"
+  fi
+}
+
 setup_asdf(){
   echo "Installing ASDF"
   ln -s ~/.adshell/asdf/asdfrc ~/.asdfrc &>/dev/null
@@ -194,6 +210,7 @@ setup_git
 symlink_configs
 setup_claude
 source_custom
+set_login_shell
 setup_asdf
 update_terminfo
 setup_tmux
