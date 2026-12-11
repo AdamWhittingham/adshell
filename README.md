@@ -15,7 +15,8 @@ git clone https://github.com/AdamWhittingham/adshell --recursive ~/.adshell && ~
 ```
 
 ### Arch and CachyOS
-On Arch based systems the `install` script uses `pacman` to install the packages listed in the [Pacfile](/Pacfile), and sets your login shell to Zsh.
+On Arch based systems the `install` script uses `pacman` to install the packages listed in the [Pacfile](/Pacfile), and `paru` to install the AUR packages listed in the [Aurfile](/Aurfile) (including `asdf`).
+It also sets your login shell to Zsh. If your `.zshrc` loads the CachyOS Zsh setup, it is moved to a `.bak` file so that only Adshell sets up Zsh.
 If the system has made a default folder in `~/.config` for an app which Adshell configures (such as `ghostty`), that folder is moved to a `.bak` folder and replaced with a link.
 
 ### Optional tools to install for more awesomeness
