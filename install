@@ -73,6 +73,16 @@ setup_git(){
   ln -s ~/.adshell/gitignore_global ~/.gitignore_global &>/dev/null
 }
 
+remove_distro_zshrc(){
+  # CachyOS makes a .zshrc which loads its own zsh setup (oh-my-zsh and
+  # Powerlevel10k), so move it away and let adshell set up zsh by itself
+  if grep -qs 'cachyos-zsh-config' ~/.zshrc; then
+    backup=~/.zshrc.bak.$(date +%s)
+    echo "Moving the CachyOS .zshrc to $backup"
+    mv ~/.zshrc "$backup"
+  fi
+}
+
 source_custom(){
   echo "Setting up custom shell"
   source_cmd="source $HOME/.adshell/custom"
@@ -227,6 +237,7 @@ install_dependencies
 setup_git
 symlink_configs
 setup_claude
+remove_distro_zshrc
 source_custom
 set_login_shell
 setup_asdf
