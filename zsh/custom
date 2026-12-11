@@ -11,6 +11,9 @@ if type direnv > /dev/null 2>&1; then eval "$(direnv hook zsh)"; fi
 
 # Load FZF plugins if available
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+# Arch packages put the FZF plugins here instead
+[ -f /usr/share/fzf/key-bindings.zsh ] && source /usr/share/fzf/key-bindings.zsh
+[ -f /usr/share/fzf/completion.zsh ] && source /usr/share/fzf/completion.zsh
 
 fpath+=($FUNCTIONS $PLUGINS/zsh-completions/src $PLUGINS/zsh-adams-tmux-completions $ADZSH/prompts)
 
@@ -23,6 +26,8 @@ prompt pure
 # Set colours up
 export CLICOLOR=1
 export LSCOLORS=Gxfxcxdxbxegedabagacad
+# GNU tools (on Linux) read LS_COLORS, not LSCOLORS
+if [[ -z $LS_COLORS ]] && type dircolors > /dev/null 2>&1; then eval "$(dircolors -b)"; fi
 
 setopt NO_BEEP
 
