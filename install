@@ -10,15 +10,20 @@ append_to_file() {
 }
 
 i_use_arch_btw() {
-  uname -a | grep -qE 'archlinux|cachyos'
+  grep -qE '^ID(_LIKE)?="?(arch|cachyos)' /etc/os-release 2>/dev/null
 }
 
 install_dependencies() {
   if i_use_arch_btw; then
-    sudo pacman -Sy neovim ghostty tmux gum rofi jq
+    install_dependencies_via_pacman
   else
     install_dependencies_via_brew
   fi
+}
+
+install_dependencies_via_pacman() {
+  echo "Installing favourite apps with pacman"
+  sudo pacman -Syu --needed $(sed -e 's/#.*//' ~/.adshell/Pacfile)
 }
 
 install_dependencies_via_brew() {

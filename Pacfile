@@ -1,0 +1,40 @@
+# Packages for Arch based systems (Arch, CachyOS), installed with pacman.
+# One package per line. This mirrors the Brewfile where pacman has the package.
+
+# Dev tools
+curl
+fzf
+ghostty
+git
+jq
+neovim
+tmux
+tuicr
+zsh
+
+# Better terminal tools
+bat
+btop
+diff-so-fancy
+difftastic
+direnv
+dog
+dust
+eza
+fd
+git-delta
+gum
+ncdu
+prettyping
+ripgrep
+rofi
+tig
+tldr
+tree
+
+# Better fonts for dev
+ttf-nerd-fonts-symbols
+
+# Handy Dev tooling
+lua-language-server
+yaml-language-server
