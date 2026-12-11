@@ -14,8 +14,12 @@ Installation
 git clone https://github.com/AdamWhittingham/adshell --recursive ~/.adshell && ~/.adshell/install
 ```
 
+### Arch and CachyOS
+On Arch based systems the `install` script uses `pacman` to install the packages listed in the [Pacfile](/Pacfile), and sets your login shell to Zsh.
+If the system has made a default folder in `~/.config` for an app which Adshell configures (such as `ghostty`), that folder is moved to a `.bak` folder and replaced with a link.
+
 ### Optional tools to install for more awesomeness
-**If you don't have brew** then the `install` script won't install some of the tools which add better output & features over some terminal stalwarts.
+**If you don't have brew or pacman** then the `install` script won't install some of the tools which add better output & features over some terminal stalwarts.
 
 If that's the case, you can install what you want from the following:
 
