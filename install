@@ -104,7 +104,14 @@ symlink_configs(){
   echo "Symlinking configs"
   for config in $(ls -1 ~/.adshell/config/) ; do 
     echo "  - $config"
-    ln -sf ~/.adshell/config/$config ~/.config/ &>/dev/null
+    target=~/.config/$config
+    # Some systems make a default config folder, which ln cannot replace
+    if [ -d "$target" ] && [ ! -L "$target" ]; then
+      backup="$target.bak.$(date +%s)"
+      echo "    Moving the existing folder to $backup"
+      mv "$target" "$backup"
+    fi
+    ln -sf ~/.adshell/config/$config ~/.config/
   done
 }
 
