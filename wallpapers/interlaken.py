@@ -21,7 +21,7 @@ NORTH, WEST, SOUTH, EAST = 46.775, 7.60, 46.565, 8.12
 ZOOM = 12
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
-BACKGROUND, LINE, INDEX_LINE, GREEN = "#0a0e1a", "#2f3448", "#505569", "#0fca5c"
+BACKGROUND, LINE, INDEX_LINE, GREEN = "#0a0e1a", "#2f3448", "#505569", "#0fca7c"
 LINE_STEP, INDEX_STEP = 75, 300  # metres
 LAKE_LEVEL = 566  # metres, drawn in green
 
