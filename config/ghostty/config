@@ -1,4 +1,6 @@
-window-decoration = false
+window-decoration = client
+gtk-titlebar = false
+macos-titlebar-style = hidden
 
 font-size = 14
 font-family = Hasklig
