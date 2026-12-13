@@ -11,7 +11,7 @@ import urllib.request
 
 import matplotlib
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageColor, ImageFilter
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -21,7 +21,8 @@ NORTH, WEST, SOUTH, EAST = 46.775, 7.60, 46.565, 8.12
 ZOOM = 12
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
-BACKGROUND, LINE, INDEX_LINE, GREEN = "#0a0e1a", "#2f3448", "#505569", "#0fca7c"
+BACKGROUND_TOP, BACKGROUND_BOTTOM = "#0a0e1a", "#02071c"
+LINE, INDEX_LINE, GREEN = "#2f3448", "#505569", "#0fca7c"
 LINE_STEP, INDEX_STEP = 75, 300  # metres
 LAKE_LEVEL = 566  # metres, drawn in green
 
@@ -75,6 +76,14 @@ def contours(dem, width, height, levels, colour, line_width):
     return Image.open(buffer).convert("RGBA")
 
 
+def background(width, height):
+    """Returns a vertical gradient, with noise so that it has no visible bands."""
+    top, bottom = (np.array(ImageColor.getrgb(c)) for c in (BACKGROUND_TOP, BACKGROUND_BOTTOM))
+    rows = np.linspace(top, bottom, height)[:, None, :]
+    noise = np.random.default_rng(0).random((height, width, 1))
+    return Image.fromarray((rows + noise).astype(np.uint8)).convert("RGBA")
+
+
 def draw(dem, width, height):
     # Crop to the screen's shape about the centre, then smooth so that the
     # lines are soft curves and not pixel steps
@@ -88,7 +97,7 @@ def draw(dem, width, height):
     small = Image.fromarray(dem.astype(np.float32), mode="F")
     dem = blur(np.asarray(small.resize((width // 2, height // 2), Image.BICUBIC), dtype=np.float64), 3)
 
-    image = Image.new("RGBA", (width, height), BACKGROUND)
+    image = background(width, height)
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, LINE_STEP), LINE, 0.9))
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, INDEX_STEP), INDEX_LINE, 1.4))
     lake = contours(dem, width, height, [LAKE_LEVEL], GREEN, 2.2)
