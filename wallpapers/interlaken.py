@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws a contour map of the valley around Interlaken as a wallpaper.
 
-Usage: wallpaper.py OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
+Usage: interlaken.py OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
 Writes OUT_DIR/interlaken-WIDTHxHEIGHT.png for each size.
 """
 import io

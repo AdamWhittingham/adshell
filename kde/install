@@ -88,9 +88,9 @@ tasks.writeConfig("launchers", [
 ' >/dev/null
 
 # Wallpaper: a contour map of Interlaken for each screen. The images are in
-# the repo; wallpaper.py draws one only for a screen size that has none.
+# the repo; interlaken.py draws one only for a screen size that has none.
 # To draw them again (after a colour change), delete them and run this script.
-wallpapers=~/.adshell/kde/wallpapers
+wallpapers=~/.adshell/wallpapers
 sizes=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
 print(desktops().filter(d => d.screen >= 0).map(d => {
   const g = screenGeometry(d.screen); return g.width + "x" + g.height
@@ -102,7 +102,7 @@ done
 if [ -n "$new_sizes" ]; then
   missing=$(pacman -T python-matplotlib python-numpy python-pillow)
   [ -n "$missing" ] && sudo pacman -S --needed $missing
-  python3 ~/.adshell/kde/wallpaper.py "$wallpapers" $new_sizes
+  python3 "$wallpapers/interlaken.py" "$wallpapers" $new_sizes
 fi
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
 desktops().filter(d => d.screen >= 0).forEach(d => {
