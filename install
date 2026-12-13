@@ -28,6 +28,10 @@ install_dependencies_via_pacman() {
   type paru >/dev/null 2>&1 || install_paru
   echo "Installing favourite apps from the AUR with paru"
   paru -S --needed $(sed -e 's/#.*//' ~/.adshell/Aurfile)
+
+  if type plasmashell >/dev/null 2>&1; then
+    ~/.adshell/kde/install
+  fi
 }
 
 install_paru() {

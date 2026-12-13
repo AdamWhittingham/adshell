@@ -1,0 +1,26 @@
+#!/bin/sh
+# Applies adshell's KDE Plasma settings. Only the settings changed from the
+# distro defaults are set here, so it is safe to run again.
+
+set_kde() {
+  kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"
+}
+
+echo "Setting up KDE"
+
+# Theme (from the CachyOS cachyos-emerald-kde-theme-git package)
+if [ -f /usr/share/color-schemes/EmeraldDark.colors ]; then
+  plasma-apply-colorscheme EmeraldDark >/dev/null
+  plasma-apply-desktoptheme cachyos-emerald >/dev/null
+else
+  echo "  The Emerald theme is not installed, so the colour scheme is not changed"
+fi
+set_kde kdeglobals General accentColorFromWallpaper true
+
+# Animations
+set_kde kdeglobals KDE AnimationDurationFactor 0.25
+
+# Keyboard: Caps Lock is Ctrl, Shift+Caps Lock is Caps Lock
+set_kde kxkbrc Layout ResetOldOptions true
+set_kde kxkbrc Layout Options caps:ctrl_shifted_capslock
+set_kde kcminputrc Keyboard RepeatDelay 450
