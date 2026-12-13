@@ -1,6 +1,6 @@
 palette = 0=#888888
 palette = 1=#cf3d40
-palette = 2=#0fca5c
+palette = 2=#00e588
 palette = 3=#fec440
 palette = 4=#248ae3
 palette = 5=#815ba4
@@ -9,7 +9,7 @@ palette = 7=#dddddd
 
 palette = 8=#888888
 palette = 9=#ff6155
-palette = 10=#4fd369
+palette = 10=#4df0ae
 palette = 11=#fed478
 palette = 12=#1792fc
 palette = 13=#945cc2
