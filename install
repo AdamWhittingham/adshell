@@ -216,12 +216,12 @@ setup_tmux(){
 
 setup_vim(){
   if [[ -d ~/.config/nvim ]] ; then
-    echo "Installing vim config"
+    echo "Updating vim config"
     pushd ~/.config/nvim >/dev/null
     git pull &>/dev/null
     popd >/dev/null
   else
-    echo "Updating vim config"
+    echo "Installing vim config"
     git clone -b nvim https://github.com/AdamWhittingham/vim-config.git ~/.config/nvim &>/dev/null
     cd ~/.config/nvim; ./install
   fi
