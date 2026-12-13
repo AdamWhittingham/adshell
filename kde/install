@@ -8,14 +8,43 @@ set_kde() {
 
 echo "Setting up KDE"
 
-# Theme (from the CachyOS cachyos-emerald-kde-theme-git package)
+# Theme: the Adcode colour scheme is EmeraldDark (from the CachyOS
+# cachyos-emerald-kde-theme-git package) with the navy and slate blues of the
+# Ghostty theme and wallpaper, and a vibrant green accent
 if [ -f /usr/share/color-schemes/EmeraldDark.colors ]; then
-  plasma-apply-colorscheme EmeraldDark >/dev/null
-  plasma-apply-desktoptheme cachyos-emerald >/dev/null
+  scheme=~/.local/share/color-schemes/Adcode.colors
+  mkdir -p "$(dirname "$scheme")"
+  cp /usr/share/color-schemes/EmeraldDark.colors "$scheme"
+  set_scheme() {
+    kwriteconfig6 --file "$scheme" --group "Colors:$1" ${2:+--group "$2"} --key "$3" "$4"
+  }
+  set_scheme Window "" BackgroundNormal 17,22,39
+  set_scheme Window "" BackgroundAlternate 23,28,46
+  set_scheme View "" BackgroundNormal 10,14,26
+  set_scheme View "" BackgroundAlternate 17,22,39
+  set_scheme Header "" BackgroundNormal 17,22,39
+  set_scheme Header Inactive BackgroundNormal 17,22,39
+  set_scheme Button "" BackgroundNormal 35,40,60
+  set_scheme Button "" BackgroundAlternate 47,52,72
+  set_scheme Complementary "" BackgroundNormal 10,14,26
+  set_scheme Tooltip "" BackgroundNormal 35,40,60
+  kwriteconfig6 --file "$scheme" --group General --key Name Adcode
+  kwriteconfig6 --file "$scheme" --group WM --key activeBackground 17,22,39
+  kwriteconfig6 --file "$scheme" --group WM --key inactiveBackground 10,14,26
+
+  # The tool does nothing if the scheme is already in use, so change away first
+  plasma-apply-colorscheme BreezeDark >/dev/null
+  plasma-apply-colorscheme Adcode >/dev/null
+  set_kde kdeglobals General accentColorFromWallpaper false
+  # The tool changes the colours, but not the setting that System Settings shows
+  set_kde kdeglobals General AccentColor 15,202,92
+  plasma-apply-colorscheme --accent-color "#0fca5c" >/dev/null
+  # The Breeze Plasma theme uses the colour scheme for panel backgrounds, but
+  # the Emerald one draws them light grey
+  plasma-apply-desktoptheme default >/dev/null
 else
   echo "  The Emerald theme is not installed, so the colour scheme is not changed"
 fi
-set_kde kdeglobals General accentColorFromWallpaper true
 
 # Animations
 set_kde kdeglobals KDE AnimationDurationFactor 0.25
@@ -24,3 +53,36 @@ set_kde kdeglobals KDE AnimationDurationFactor 0.25
 set_kde kxkbrc Layout ResetOldOptions true
 set_kde kxkbrc Layout Options caps:ctrl_shifted_capslock
 set_kde kcminputrc Keyboard RepeatDelay 450
+
+# Panels: a top bar with the launcher, tray and clock, and a dock with the
+# app icons. This replaces all existing panels.
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+panels().forEach(p => p.remove())
+
+const bar = new Panel
+bar.location = "top"
+bar.height = 32
+bar.floating = false
+bar.opacity = "translucent"
+bar.addWidget("org.kde.plasma.kickoff")
+bar.addWidget("org.kde.plasma.panelspacer")
+bar.addWidget("org.kde.plasma.systemtray")
+bar.addWidget("org.kde.plasma.digitalclock")
+
+const dock = new Panel
+dock.location = "bottom"
+dock.height = 56
+dock.floating = true
+dock.alignment = "center"
+dock.lengthMode = "fit"
+dock.hiding = "dodgewindows"
+dock.opacity = "translucent"
+const tasks = dock.addWidget("org.kde.plasma.icontasks")
+tasks.currentConfigGroup = ["General"]
+tasks.writeConfig("launchers", [
+  "applications:systemsettings.desktop",
+  "preferred://filemanager",
+  "preferred://browser",
+  "applications:com.mitchellh.ghostty.desktop"
+])
+' >/dev/null
