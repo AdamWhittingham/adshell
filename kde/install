@@ -37,8 +37,8 @@ if [ -f /usr/share/color-schemes/EmeraldDark.colors ]; then
   plasma-apply-colorscheme Adcode >/dev/null
   set_kde kdeglobals General accentColorFromWallpaper false
   # The tool changes the colours, but not the setting that System Settings shows
-  set_kde kdeglobals General AccentColor 15,202,124
-  plasma-apply-colorscheme --accent-color "#0fca7c" >/dev/null
+  set_kde kdeglobals General AccentColor 0,229,136
+  plasma-apply-colorscheme --accent-color "#00e588" >/dev/null
   # The Breeze Plasma theme uses the colour scheme for panel backgrounds, but
   # the Emerald one draws them light grey
   plasma-apply-desktoptheme default >/dev/null
