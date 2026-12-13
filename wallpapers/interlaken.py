@@ -22,7 +22,7 @@ ZOOM = 12
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
 BACKGROUND_TOP, BACKGROUND_BOTTOM = "#0a0e1a", "#02071c"
-LINE, INDEX_LINE, GREEN = "#2f3448", "#505569", "#0fca7c"
+LINE, INDEX_LINE, GREEN = "#2f3448", "#505569", "#00e588"
 LINE_STEP, INDEX_STEP = 75, 300  # metres
 LAKE_LEVEL = 566  # metres, drawn in green
 
@@ -101,8 +101,9 @@ def draw(dem, width, height):
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, LINE_STEP), LINE, 0.9))
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, INDEX_STEP), INDEX_LINE, 1.4))
     lake = contours(dem, width, height, [LAKE_LEVEL], GREEN, 2.2)
-    glow = lake.filter(ImageFilter.GaussianBlur(10))
-    glow.putalpha(glow.getchannel("A").point(lambda a: int(a * 0.75)))
+    # Blur only the alpha, because the clear pixels are white and turn the glow grey
+    glow = Image.new("RGBA", (width, height), GREEN)
+    glow.putalpha(lake.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda a: int(a * 0.75)))
     image.alpha_composite(glow)
     image.alpha_composite(glow)
     image.alpha_composite(lake)
