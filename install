@@ -29,6 +29,9 @@ install_dependencies_via_pacman() {
   echo "Installing favourite apps from the AUR with paru"
   paru -S --needed $(sed -e 's/#.*//' ~/.adshell/Aurfile)
 
+  echo "Enabling the ssh-agent"
+  systemctl --user enable --now ssh-agent.socket
+
   if type plasmashell >/dev/null 2>&1; then
     ~/.adshell/kde/install
   fi
