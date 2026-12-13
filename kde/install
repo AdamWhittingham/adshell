@@ -86,3 +86,21 @@ tasks.writeConfig("launchers", [
   "applications:com.mitchellh.ghostty.desktop"
 ])
 ' >/dev/null
+
+# Wallpaper: a contour map of Interlaken, drawn at the size of each screen
+missing=$(pacman -T python-matplotlib python-numpy python-pillow)
+[ -n "$missing" ] && sudo pacman -S --needed $missing
+wallpapers=~/.local/share/wallpapers/interlaken
+mkdir -p "$wallpapers"
+sizes=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+print(desktops().filter(d => d.screen >= 0).map(d => {
+  const g = screenGeometry(d.screen); return g.width + "x" + g.height
+}).join(" "))')
+python3 ~/.adshell/kde/wallpaper.py "$wallpapers" $sizes
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+desktops().filter(d => d.screen >= 0).forEach(d => {
+  const g = screenGeometry(d.screen)
+  d.wallpaperPlugin = 'org.kde.image'
+  d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']
+  d.writeConfig('Image', 'file://$wallpapers/interlaken-' + g.width + 'x' + g.height + '.png')
+})" >/dev/null
