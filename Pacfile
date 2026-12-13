@@ -35,6 +35,7 @@ rofi
 tig
 tldr
 tree
+wl-clipboard
 
 # Better fonts for dev
 ttf-nerd-fonts-symbols

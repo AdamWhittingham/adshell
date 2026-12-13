@@ -105,6 +105,12 @@ if type eza &>/dev/null; then
   alias ll="eza --icons --group-directories-first -l"
 fi
 
+# Use the macOS clipboard commands on Wayland too
+if ! type pbcopy &>/dev/null && type wl-copy &>/dev/null; then
+  alias pbcopy='wl-copy'
+  alias pbpaste='wl-paste'
+fi
+
 alias ncdu='ncdu -rr --color dark --exclude .git --exclude "node_modules"'
 
 # Misc Aliases
