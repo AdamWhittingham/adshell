@@ -54,6 +54,27 @@ set_kde kxkbrc Layout ResetOldOptions true
 set_kde kxkbrc Layout Options caps:ctrl_shifted_capslock
 set_kde kcminputrc Keyboard RepeatDelay 450
 
+# SSH keys: Plasma uses the ssh-agent, and ksshaskpass asks for each key's
+# passphrase when you log in. It can keep the passphrases in KWallet.
+missing=$(pacman -T ksshaskpass)
+[ -n "$missing" ] && sudo pacman -S --needed $missing
+mkdir -p ~/.config/plasma-workspace/env ~/.config/autostart
+cat > ~/.config/plasma-workspace/env/ssh-agent.sh <<'SH'
+export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+export SSH_ASKPASS=/usr/bin/ksshaskpass
+export SSH_ASKPASS_REQUIRE=prefer
+SH
+keys=$(ls ~/.ssh/id_* 2>/dev/null | grep -v '\.pub$' | tr '\n' ' ')
+if [ -n "$keys" ]; then
+  cat > ~/.config/autostart/ssh-add.desktop <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Add SSH keys
+Exec=ssh-add -q $keys
+X-KDE-autostart-phase=2
+DESKTOP
+fi
+
 # Panels: a top bar with the launcher, tray and clock, and a dock with the
 # app icons. This replaces all existing panels.
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
