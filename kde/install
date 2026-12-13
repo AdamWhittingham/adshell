@@ -54,6 +54,19 @@ set_kde kxkbrc Layout ResetOldOptions true
 set_kde kxkbrc Layout Options caps:ctrl_shifted_capslock
 set_kde kcminputrc Keyboard RepeatDelay 450
 
+# Window snapping: Meta+arrow works like Rectangle on macOS. Press it again to
+# change the size (half, third, two thirds). The keys are taken from KWin's own
+# quick tiling first, because a key can have only one action.
+mkdir -p ~/.local/share/kwin/scripts
+ln -sfn ~/.adshell/kde/adcode-snap ~/.local/share/kwin/scripts/adcode-snap
+for side in Left Right Top Bottom; do
+  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
+    setForeignShortcut asai 4 kwin "Window Quick Tile $side" "" "" 0 >/dev/null
+done
+set_kde kwinrc Plugins adcode-snapEnabled true
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript adcode-snap >/dev/null
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
+
 # SSH keys: Plasma uses the ssh-agent, and ksshaskpass asks for each key's
 # passphrase when you log in. It can keep the passphrases in KWallet.
 missing=$(pacman -T ksshaskpass)

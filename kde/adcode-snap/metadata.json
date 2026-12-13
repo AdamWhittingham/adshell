@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Id": "adcode-snap",
+        "Name": "Adcode Snap",
+        "Description": "Snaps windows to a half, a third or two thirds of the screen, like Rectangle on macOS",
+        "License": "MIT"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}
