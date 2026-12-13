@@ -204,14 +204,14 @@ update_terminfo(){
 setup_tmux(){
   if [[ -d ~/.tmux-config ]] ; then
     echo "Updating tmux config"
-    git clone https://github.com/AdamWhittingham/tmux-config.git ~/.tmux-config &>/dev/null
-    ln -sf ~/.tmux-config/tmux.conf ~/.tmux.conf &>/dev/null
-  else
-    echo "Installing tmux config"
     pushd ~/.tmux-config >/dev/null
     git pull &>/dev/null
     popd >/dev/null
+  else
+    echo "Installing tmux config"
+    git clone https://github.com/AdamWhittingham/tmux-config.git ~/.tmux-config &>/dev/null
   fi
+  ln -sf ~/.tmux-config/tmux.conf ~/.tmux.conf &>/dev/null
 }
 
 setup_vim(){
