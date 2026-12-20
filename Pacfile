@@ -37,6 +37,10 @@ tldr
 tree
 wl-clipboard
 
+# Remote desktop
+freerdp
+remmina
+
 # Better fonts for dev
 ttf-nerd-fonts-symbols
 

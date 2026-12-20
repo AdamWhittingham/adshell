@@ -39,6 +39,7 @@ cask 'obsidian'
 cask 'rectangle'
 cask 'secretive'
 cask 'spotify'
+cask 'windows-app'
 
 # Better fonts for dev
 cask 'font-hasklig'
