@@ -23,8 +23,9 @@
 - If asked about changes on a PR or branch, diff the current HEAD against main or master
 - Prioritise making diffs simple and easy to review, so we can be confident with the changes we make
 - Use ASD-STE100 when explaining things to the user
-- "Push it" means push to every remote the repo has. Most of my repos have a bare repo in `~/Sync/projects` and a Gitea remote at `ssh://git@moxdox.home:2222/adam/<repo>.git`.
-- Keep the project's CLAUDE.md (and HANDOVER.md, if there is one) up to date as part of finishing a change, in the same commit or the one after. Don't wait to be asked.
+- "Push it" means push to every remote the repo has.
+- Keep the project's CLAUDE.md up to date as part of finishing a change, in the same commit or the one after. Don't wait to be asked.
+- A project's CLAUDE.md is a concise summary of the project: what it is, how to set it up, run and test it, its structure, conventions and gotchas. It is not a journal. Don't record each change or decision in it, because the git history holds those. When something in it is no longer true, change or remove it rather than add to it.
 - Use current stable versions of languages and tools (for example Ruby 4, Postgres 18). Check the latest version rather than assume it.
 
 ## Git with parallel sessions
@@ -45,7 +46,9 @@ Give intermediate steps their own names and make `build` depend on them. Keep a 
 - Don't touch my running dev server, its port or my live data. Start your own copy on another port, with a copy of the data, and check UI changes there before you report them.
 
 ## Secrets
-- Don't write to secret stores (such as ansible-vault files) and never print secret values. Give me the keys to add, with a command to generate any new values, then continue with the steps that only read them.
+- Don't handle secrets at all. Don't read, print, copy, write or generate secret values (tokens, API keys, passwords, private keys), and don't open secret stores (such as ansible-vault files or `.env` files). When a change needs a secret, tell me which keys to add and where, and I will add them.
+- You may run a tool that uses secrets without showing them to you (such as an Ansible playbook that decrypts a vault), as long as its output doesn't print them.
+- Everything you read is sent to Anthropic. Before you read, paste or send anything that may contain secrets or personal details (tokens, keys, names, email addresses), warn me and wait for me to decide. Also warn me if I paste them into the chat.
 
 ## Preferences
 - I know Ruby well. In Rails, use RSpec (not Minitest) and Sidekiq (not Solid Queue).
