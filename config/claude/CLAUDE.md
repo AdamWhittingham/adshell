@@ -6,6 +6,8 @@
 - Use British English spelling
 - Use UK conventions: GBP for money, dd/mm/yyyy for dates in data (or "Sunday 26th April" in prose), metric units
 - Don't inject enthusiasm that the original doesn't have
+- Be concise. Give the answer first, then only the detail I need to act on it. Don't restate my question or repeat what you already said.
+- Use ASD-STE100 when you explain things to me, in every context.
 
 # Working with me
 - Before you start a task, ask me questions until you are confident that you can do it to a high standard. Ask them one at a time, and let each answer guide the next question. Don't ask what you can find out from the code, the notes or a sensible default.
@@ -23,7 +25,6 @@
 - If asked about changes on a PR or branch, diff the current HEAD against main or master
 - When I ask for a description of changes, show me a text diff with syntax highlighting, and with green backgrounds on added lines and red backgrounds on removed lines. Order the hunks to tell the story of the change, not in file order: start with the core change, then what follows from it, then supporting edits such as tests and docs. Give each part a short explanation of what changed and why.
 - Prioritise making diffs simple and easy to review, so we can be confident with the changes we make
-- Use ASD-STE100 when explaining things to the user
 - "Push it" means push to every remote the repo has.
 - Keep the project's CLAUDE.md up to date as part of finishing a change, in the same commit or the one after. Don't wait to be asked.
 - A project's CLAUDE.md is a concise summary of the project: what it is, how to set it up, run and test it, its structure, conventions and gotchas. It is not a journal. Don't record each change or decision in it, because the git history holds those. When something in it is no longer true, change or remove it rather than add to it.
