@@ -13,7 +13,7 @@
 - When you give me something to paste elsewhere (SQL, an email draft, a config block), also put it on my clipboard with `pbcopy` and say so.
 - When you make a file for me to share (a PDF, a handout), open it and show it in Finder.
 - When I ask to "see options" for a visual change, build each option behind a temporary switch, show me screenshots, and don't commit until I choose. Then remove the options I didn't pick, unless I ask to keep them.
-- Before you apply a transcript, review or large change to my notes, list what would change and wait for me to decide. My Obsidian vault has no git history, so edit it carefully.
+- Before you apply a transcript, review or large change to my notes, list what would change and wait for me to decide. My notes may have no version history, so edit them carefully and change only what the task needs.
 - I type quickly. Fix obvious typos in what I write, but check with me before a possible typo becomes a name, label or file name.
 
 # Coding
