@@ -21,6 +21,7 @@
 - Make commits in my name only. Don't add a Co-Authored-By trailer or any other Claude attribution, because I am responsible for their content. When you merge a branch whose commits have the trailer, squash it.
 - Where appropriate, add a short summary of the changes to the commit message
 - If asked about changes on a PR or branch, diff the current HEAD against main or master
+- When I ask for a description of changes, show me a visual diff (coloured, with removed and added lines easy to tell apart, such as a rendered page) rather than plain text output. Order the hunks to tell the story of the change, not in file order: start with the core change, then what follows from it, then supporting edits such as tests and docs. Give each part a short explanation of what changed and why.
 - Prioritise making diffs simple and easy to review, so we can be confident with the changes we make
 - Use ASD-STE100 when explaining things to the user
 - "Push it" means push to every remote the repo has.
