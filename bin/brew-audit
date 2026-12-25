@@ -1,0 +1,189 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Lists what Homebrew has installed and points out what looks redundant.
+# It only reads: nothing is installed, upgraded or removed.
+#
+#   brew-audit                list everything, then the removal candidates
+#   brew-audit --candidates   only the removal candidates
+
+require 'json'
+require 'open3'
+
+HOME = Dir.home
+ADSHELL = File.expand_path('..', __dir__)
+NVIM = File.join(HOME, '.config/nvim')
+HISTORY = File.join(ADSHELL, 'working/zsh_history')
+STALE_DAYS = 180
+
+# old => [replacement, reason]. Only reported when the replacement is installed.
+# A replacement of nil means the advice stands on its own.
+SUPERSEDED = {
+  'htop' => ['btop', 'btop does the same job'],
+  'ncdu' => ['dust', 'dust covers the same job (but your ncdu alias would go)'],
+  'exiftags' => ['exiftool', 'exiftool reads far more formats'],
+  'diff-so-fancy' => ['git-delta', 'delta has its own --diff-so-fancy mode'],
+  'dockerfile-language-server' => ['docker-language-server', 'check your editor config before removing'],
+  'wezterm' => ['ghostty', 'second terminal emulator'],
+  'flameshot' => ['shottr', 'second screenshot tool'],
+  'keepassxc' => ['1password', 'second password manager'],
+  'curlie' => ['curl', 'thin wrapper around curl'],
+  'dog' => [nil, 'unmaintained; doggo is the maintained equivalent']
+}.freeze
+
+# Libraries and tools that are usually installed by hand to compile a language
+BUILD_DEPS = %w[autoconf automake bison cmake freetype gd gettext icu4c@78 jpeg krb5 libedit
+                libexif libiconv libpng libxml2 libzip pkgconf re2c zlib].freeze
+
+def run(*cmd)
+  out, status = Open3.capture2({ 'HOMEBREW_NO_AUTO_UPDATE' => '1' }, *cmd)
+  abort "#{cmd.join(' ')} failed" unless status.success?
+  out
+end
+
+def read(path)
+  File.file?(path) ? File.binread(path).scrub : ''
+end
+
+def tracked_files(dir)
+  return [] unless File.directory?(File.join(dir, '.git'))
+
+  run('git', '-C', dir, 'ls-files', '-z').split("\0")
+    .reject { |f| f =~ /Brewfile|Pacfile|Aurfile|plugins\/|terminfo|brew-audit|lock/ }
+    .map { |f| File.join(dir, f) }
+end
+
+PREFIX = run('brew', '--prefix').strip
+info = JSON.parse(run('brew', 'info', '--json=v2', '--installed'))
+
+# Alias name => the command it runs
+ALIASES = read(File.join(ADSHELL, 'aliases'))
+          .scan(/^\s*alias ([\w-]+)=["']([\w-]+)/).to_h
+
+# Command names only. History lines are never printed.
+USES = read(HISTORY).each_line.with_object(Hash.new(0)) do |line, uses|
+  line.sub(/\A: \d+:\d+;/, '').split(/[|;&]+/).each do |part|
+    word = part.split.drop_while { |w| w == 'sudo' || w.include?('=') }.first
+    next unless word
+
+    name = File.basename(word)
+    uses[ALIASES.fetch(name, name)] += 1
+  end
+end
+
+CONFIG = (tracked_files(ADSHELL) + tracked_files(NVIM)).map { |f| read(f) }.join("\n")
+BREWFILES = Dir[File.join(ADSHELL, 'Brewfile*'), File.join(NVIM, 'Brewfile')]
+            .flat_map { |f| read(f).scan(/^\s*(?:brew|cask) ['"]([^'"]+)/) }.flatten
+
+def size(path)
+  return '-' unless File.exist?(path)
+
+  Open3.capture2('du', '-shL', path).first.split.first || '-'
+end
+
+def date(epoch)
+  epoch ? Time.at(epoch).strftime('%d/%m/%Y') : '?'
+end
+
+def binaries(name)
+  Dir[File.join(PREFIX, 'opt', name.split('/').last, '{bin,sbin}', '*')].map { |p| File.basename(p) }
+end
+
+dependants = Hash.new { |h, k| h[k] = [] }
+info['formulae'].each do |f|
+  Array(f['installed'].last['runtime_dependencies']).each do |dep|
+    dependants[dep['full_name']] << f['name']
+  end
+end
+
+formulae = info['formulae'].map do |f|
+  install = f['installed'].last
+  bins = binaries(f['name'])
+  {
+    name: f['name'], full_name: f['full_name'], desc: f['desc'], tap: f['tap'],
+    requested: install['installed_on_request'], installed: date(install['time']),
+    dependants: dependants[f['full_name']], bins: bins,
+    uses: bins.sum { |b| USES.fetch(b, 0) },
+    retired: f['disabled'] ? 'disabled' : (f['deprecated'] && 'deprecated')
+  }
+end
+
+casks = info['casks'].map do |c|
+  app = c['artifacts'].flat_map { |a| Array(a['app']) }.grep(String).first
+  # A renamed target (the second element) is where the app really lives
+  path = app && File.join('/Applications', File.basename(app))
+  last_used = nil
+  if path && File.exist?(path)
+    raw = Open3.capture2('mdls', '-raw', '-name', 'kMDItemLastUsedDate', path).first
+    last_used = Time.new(*raw[0, 10].split('-').map(&:to_i)) if raw =~ /\A\d{4}-/
+  end
+  {
+    name: c['token'], desc: c['desc'], tap: c['tap'], installed: date(c['installed_time']),
+    path: path, last_used: last_used,
+    retired: c['disabled'] ? 'disabled' : (c['deprecated'] && 'deprecated')
+  }
+end
+
+installed_names = formulae.map { |f| f[:name] } + casks.map { |c| c[:name] }
+
+unless ARGV.include?('--candidates')
+  requested = formulae.select { |f| f[:requested] }
+  puts "Formulae you asked for (#{requested.size}, plus #{formulae.size - requested.size} dependencies)"
+  requested.sort_by { |f| f[:name] }.each do |f|
+    puts format('  %-30s %-10s %6s  uses %-4d %s', f[:name], f[:installed],
+                size(File.join(PREFIX, 'Cellar', f[:name])), f[:uses], f[:desc])
+  end
+
+  puts "\nCasks (#{casks.size})"
+  casks.sort_by { |c| c[:name] }.each do |c|
+    used = c[:last_used] ? c[:last_used].strftime('%d/%m/%Y') : 'no record'
+    puts format('  %-30s %-10s  last opened %-10s %s', c[:name], c[:installed], used, c[:desc])
+  end
+end
+
+found = Hash.new { |h, k| h[k] = [] }
+
+(formulae.select { |f| f[:requested] } + casks).each do |pkg|
+  name = pkg[:name]
+  cask = !pkg.key?(:bins)
+  needed_by = pkg.fetch(:dependants, [])
+  replacement, why = SUPERSEDED[name]
+  shadowed = pkg.fetch(:bins, []).include?(name) && File.exist?(File.join(HOME, '.asdf/shims', name))
+
+  if pkg[:retired]
+    found['Retired by Homebrew'] << [name, "#{pkg[:retired]}#{"; #{why}" if why}"]
+  elsif cask && pkg[:path] && !File.exist?(pkg[:path])
+    found['App is missing from /Applications'] << [name, why || 'only the Homebrew record is left']
+  elsif why && (replacement.nil? || installed_names.include?(replacement))
+    found['Another tool does the job'] << [name, "#{replacement}: #{why}"]
+  elsif needed_by.any?
+    next
+  elsif shadowed
+    found['Hidden behind an asdf version'] << [name, 'the asdf shim comes first on your PATH']
+  elsif BUILD_DEPS.include?(name)
+    found['Build libraries that no formula needs'] << [name, 'keep if asdf still compiles languages with it']
+  elsif cask && pkg[:last_used] && (Time.now - pkg[:last_used]) > STALE_DAYS * 86_400
+    found["Apps not opened for #{STALE_DAYS} days"] << [name, "last opened #{pkg[:last_used].strftime('%d/%m/%Y')}"]
+  elsif !cask && pkg[:bins].any? && pkg[:uses].zero? && !BREWFILES.include?(name) &&
+        pkg[:bins].none? { |b| CONFIG.match?(/(?<![\w-])#{Regexp.escape(b)}(?![\w-])/) }
+    found['No sign of use (not in history, config or a Brewfile)'] << [name, pkg[:desc]]
+  end
+end
+
+used_taps = (formulae + casks).map { |p| p[:tap] }
+(run('brew', 'tap').split - used_taps).each do |tap|
+  found['Taps with nothing installed from them'] << [tap, "brew untap #{tap}"]
+end
+
+puts "\nRemoval candidates"
+found.each do |title, rows|
+  puts "\n#{title}"
+  rows.sort.each do |name, note|
+    # brew bundle would put these back unless the line is removed too
+    note = "#{note} [in a Brewfile]" if BREWFILES.include?(name)
+    puts format('  %-30s %s', name, note)
+  end
+end
+
+orphans = run('brew', 'autoremove', '--dry-run').strip
+puts "\nOrphaned dependencies\n#{orphans.empty? ? '  none' : orphans}"
