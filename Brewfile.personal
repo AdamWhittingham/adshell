@@ -2,7 +2,6 @@
 
 # HomeOps
 brew 'ansible'
-brew 'terraform'
 brew 'wireguard-go'
 cask 'home-assistant'
 cask 'mqtt-explorer'
