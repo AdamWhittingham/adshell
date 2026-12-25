@@ -25,8 +25,6 @@ If the system has made a default folder in `~/.config` for an app which Adshell 
 If that's the case, you can install what you want from the following:
 
 * `bat`, cat but with colours, search and line numbers
-* `diff-so-fancy`, a much nicer diff, especially for use with `git`
-* `htop`, top with graphs, search and process tree
 * `ncdu`, a better du which automatically summarises things
 * `prettyping`, ping with graphs
 

@@ -19,7 +19,6 @@ libyaml
 # Better terminal tools
 bat
 btop
-diff-so-fancy
 difftastic
 direnv
 dog
