@@ -23,7 +23,6 @@ SUPERSEDED = {
   'ncdu' => ['dust', 'dust covers the same job (but your ncdu alias would go)'],
   'exiftags' => ['exiftool', 'exiftool reads far more formats'],
   'diff-so-fancy' => ['git-delta', 'delta has its own --diff-so-fancy mode'],
-  'dockerfile-language-server' => ['docker-language-server', 'check your editor config before removing'],
   'wezterm' => ['ghostty', 'second terminal emulator'],
   'flameshot' => ['shottr', 'second screenshot tool'],
   'keepassxc' => ['1password', 'second password manager'],
@@ -34,6 +33,9 @@ SUPERSEDED = {
 # Libraries and tools that are usually installed by hand to compile a language
 BUILD_DEPS = %w[autoconf automake bison cmake freetype gd gettext icu4c@78 jpeg krb5 libedit
                 libexif libiconv libpng libxml2 libzip pkgconf re2c zlib].freeze
+
+# Programs another tool calls at run time, which Homebrew doesn't record
+HELPERS = { 'ffmpeg' => 'yt-dlp' }.freeze
 
 def run(*cmd)
   out, status = Open3.capture2({ 'HOMEBREW_NO_AUTO_UPDATE' => '1' }, *cmd)
@@ -156,7 +158,7 @@ found = Hash.new { |h, k| h[k] = [] }
     found['App is missing from /Applications'] << [name, why || 'only the Homebrew record is left']
   elsif why && (replacement.nil? || installed_names.include?(replacement))
     found['Another tool does the job'] << [name, "#{replacement}: #{why}"]
-  elsif needed_by.any?
+  elsif needed_by.any? || installed_names.include?(HELPERS[name])
     next
   elsif shadowed
     found['Hidden behind an asdf version'] << [name, 'the asdf shim comes first on your PATH']
