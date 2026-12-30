@@ -2,7 +2,7 @@
 """Draws a contour map of the valley around Interlaken as a wallpaper.
 
 Usage: interlaken.py [--style STYLE] [--highlight HEIGHTS] OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
-STYLE is one of:
+STYLE is one of these, or terrain,tiltshift for both:
   flat       lines on a subtle gradient (the default)
   tiltshift  sharp where the two lakes meet, blurred and darker further away
   terrain    light and shadow on the hills, lit from the north-west
@@ -10,8 +10,9 @@ HEIGHTS are the lines to draw in green, separated by commas: "shore" for the
 lake shores (the default), or a height above sea level in m or ft, such as
 650m. The shores are then grey, unless "shore" is in the list too. The lakes
 are at about 560 m. The lakes are always filled as flat, darker shapes.
-Writes OUT_DIR/interlaken-WIDTHxHEIGHT.png for each size, with -STYLE added to
-the name if the style is not flat.
+Writes OUT_DIR/interlaken-WIDTHxHEIGHT.png for each size. The name also gets the
+style if it is not flat, and the heights if they are not just the shore, e.g.
+interlaken-2560x1440-terrain-1500m.png
 """
 import argparse
 import io
@@ -188,6 +189,14 @@ def parse_heights(text):
     return result
 
 
+def parse_style(text):
+    """Checks a style, or several separated by commas."""
+    parts = text.split(",")
+    if any(p not in STYLES for p in parts) or (len(parts) > 1 and "flat" in parts):
+        raise argparse.ArgumentTypeError(f"not a style: {text}")
+    return text
+
+
 def draw(dem, width, height, style="flat", highlights=("shore",)):
     # Crop to the screen's shape about the centre, then smooth so that the
     # lines are soft curves and not pixel steps
@@ -211,7 +220,7 @@ def draw(dem, width, height, style="flat", highlights=("shore",)):
     dem = blur(np.asarray(small.resize((width // 2, height // 2), Image.BICUBIC), dtype=np.float64), 3)
 
     image = background(width, height)
-    if style == "terrain":
+    if "terrain" in style:
         image = add_relief(image, hillshade(dem, width, height, metres_per_pixel))
     fill = np.clip((water - 0.3) / 0.4, 0, 1)
     fill = Image.fromarray((fill * 255).astype(np.uint8)).resize((width, height), Image.BICUBIC)
@@ -226,20 +235,25 @@ def draw(dem, width, height, style="flat", highlights=("shore",)):
         else:
             highlight(image, contours(dem, width, height, [level], GREEN, 2.2))
     image = image.convert("RGB")
-    if style == "tiltshift":
+    if "tiltshift" in style:
         image = tilt_shift(image, focus_x, focus_y)
     return image
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--style", choices=STYLES, default="flat")
-    parser.add_argument("--highlight", type=parse_heights, default=["shore"], metavar="HEIGHTS")
+    parser.add_argument("--style", type=parse_style, default="flat")
+    parser.add_argument("--highlight", default="shore", metavar="HEIGHTS")
     parser.add_argument("out_dir")
     parser.add_argument("sizes", nargs="+", metavar="WIDTHxHEIGHT")
     args = parser.parse_args()
-    suffix = "" if args.style == "flat" else f"-{args.style}"
+    try:
+        highlights = parse_heights(args.highlight)
+    except argparse.ArgumentTypeError as error:
+        parser.error(f"argument --highlight: {error}")
+    names = [n for n, usual in ((args.style, "flat"), (args.highlight, "shore")) if n != usual]
+    suffix = "".join(f"-{n.replace(',', '-')}" for n in names)
     dem = heights()
     for size in args.sizes:
         width, height = map(int, size.split("x"))
-        draw(dem, width, height, args.style, args.highlight).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")
+        draw(dem, width, height, args.style, highlights).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")
