@@ -58,6 +58,13 @@ python3 "$(dirname "$0")/plasma-theme.py"
 plasma-apply-desktoptheme default >/dev/null
 plasma-apply-desktoptheme adcode >/dev/null
 
+# Icons: line drawings for the dock apps
+mkdir -p ~/.local/share/icons ~/.local/share/plasma/plasmoids
+ln -sfn ~/.adshell/kde/icons/adcode ~/.local/share/icons/adcode
+/usr/lib/plasma-changeicons adcode >/dev/null
+# The clock widget for the desktop
+ln -sfn ~/.adshell/kde/adcode-clock ~/.local/share/plasma/plasmoids/org.adcode.clock
+
 # Animations
 set_kde kdeglobals KDE AnimationDurationFactor 0.25
 
@@ -88,39 +95,9 @@ qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
 
 "$(dirname "$0")/ssh-agent"
 
-# Panels: a top bar with the launcher, tray and clock, and a dock with the
-# app icons. This replaces all existing panels.
-qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-panels().forEach(p => p.remove())
-
-const bar = new Panel
-bar.location = "top"
-bar.height = 32
-bar.floating = false
-bar.opacity = "translucent"
-bar.addWidget("org.kde.plasma.kickoff")
-bar.addWidget("org.kde.plasma.panelspacer")
-bar.addWidget("org.kde.plasma.systemtray")
-bar.addWidget("org.kde.plasma.digitalclock")
-
-const dock = new Panel
-dock.location = "bottom"
-dock.height = 64
-dock.floating = true
-dock.alignment = "center"
-dock.lengthMode = "fit"
-dock.hiding = "dodgewindows"
-dock.opacity = "translucent"
-const tasks = dock.addWidget("org.kde.plasma.icontasks")
-tasks.currentConfigGroup = ["General"]
-tasks.writeConfig("launchers", [
-  "applications:systemsettings.desktop",
-  "preferred://filemanager",
-  "preferred://browser",
-  "applications:com.mitchellh.ghostty.desktop",
-  "applications:steam.desktop"
-])
-' >/dev/null
+# Layout: the status pill, the dock and the clock. This replaces all panels
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+  "$(cat "$(dirname "$0")/layout.js")" >/dev/null
 
 # Wallpaper: a contour map of Interlaken for each screen. The images are in
 # the repo; interlaken.py draws one only for a screen size that has none.

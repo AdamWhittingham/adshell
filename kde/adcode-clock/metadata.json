@@ -1,0 +1,11 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.adcode.clock",
+    "Name": "Adcode clock",
+    "Description": "A large, thin clock and the date, drawn straight on the wallpaper",
+    "Icon": "preferences-system-time",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

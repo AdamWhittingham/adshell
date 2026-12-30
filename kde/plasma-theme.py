@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the Adcode Plasma theme. It gives the dock a transparent rounded
-background and short lines under open apps, and gives KRunner and the other
-pop-ups a rounded background. Everything else, including the top bar, falls
-back to Breeze.
+"""Writes the Adcode Plasma theme. It removes the background of the dock, draws
+short lines under open apps, and gives the status pill (the top panel), the
+desktop widgets, KRunner and the other pop-ups a rounded background. Everything
+else falls back to Breeze.
 
 Usage: plasma-theme.py [data dir]  (default: ~/.local/share)
 """
@@ -18,7 +18,8 @@ ET.register_namespace("", NS)
 BASE = "/usr/share/plasma/desktoptheme/default"
 ACCENT = "#00e588"
 RADIUS = 14
-OPACITY = 0.22
+PILL_OPACITY = 0.55
+WIDGET_OPACITY = {"": 0.8, "translucent/": 0.6}
 PADDING = 6
 # Folder: opacity of pop-ups. "translucent" is used when the background is blurred
 DIALOG_OPACITY = {"": 0.95, "translucent/": 0.8}
@@ -69,28 +70,41 @@ def rounded_frame(root, prefix, colour, opacity, x, y):
 
 
 def panel(source, destination):
-    """Adds a "south" frame, which Plasma uses only for panels at the bottom."""
+    """Adds frames for the bottom panel ("south": clear) and the top one ("north")."""
     tree = load(source)
     root = tree.getroot()
-    rounded_frame(root, "south-", "ColorScheme-Background", OPACITY, 0, 200)
-    rounded_frame(root, "south-mask-", "ColorScheme-Text", 1, 100, 200)  # blur area
+    # An invisible dock has no background and no blur area
+    rounded_frame(root, "south-", "ColorScheme-Background", 0, 0, 200)
+    rounded_frame(root, "mask-south-", "ColorScheme-Text", 0, 100, 200)
+    # KWin blurs the whole window if the area is empty, so give it one pixel
+    corner = next(g for g in root.iter() if g.get("id") == "mask-south-topleft")
+    add(corner, "rect", width=1, height=1, fill="#000000")
     hints(root, "south-", 320, top=PADDING, side=PADDING + 4)
+    rounded_frame(root, "north-", "ColorScheme-Background", PILL_OPACITY, 0, 400)
+    rounded_frame(root, "mask-north-", "ColorScheme-Text", 1, 100, 400)  # blur area
+    hints(root, "north-", 520, top=2, side=10)
     stretch(root)
     tree.write(destination)
 
 
 def dialog(source, destination, opacity):
-    """Rounds the background of KRunner and the other pop-ups."""
+    """Rounds the background of pop-ups and desktop widgets."""
     tree = load(source)
     root = tree.getroot()
     names = ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright")
-    frame = {prefix + name for prefix in ("", "mask-") for name in names}
+    # Desktop widgets have a second frame for when the background is blurred
+    blurred = any(e.get("id") == "blurred-center" for e in root.iter())
+    prefixes = ("", "mask-") + (("blurred-", "blurred-mask-") if blurred else ())
+    frame = {prefix + name for prefix in prefixes for name in names}
     for parent in list(root.iter()):
         for child in list(parent):
             if child.get("id") in frame:
                 parent.remove(child)
     rounded_frame(root, "", "ColorScheme-Background", opacity, 0, 200)
     rounded_frame(root, "mask-", "ColorScheme-Text", 1, 100, 200)  # blur area
+    if blurred:
+        rounded_frame(root, "blurred-", "ColorScheme-Background", opacity, 0, 600)
+        rounded_frame(root, "blurred-mask-", "ColorScheme-Text", 1, 100, 600)
     stretch(root)
     tree.write(destination)
 
@@ -136,6 +150,9 @@ def build(data_dir):
     for folder, opacity in DIALOG_OPACITY.items():
         os.makedirs(f"{theme}/{folder}dialogs", exist_ok=True)
         dialog(f"{BASE}/{folder}dialogs/background.svgz", f"{theme}/{folder}dialogs/background.svg", opacity)
+    for folder, opacity in WIDGET_OPACITY.items():
+        dialog(f"{BASE}/widgets/background.svgz" if not folder else f"{BASE}/{folder}widgets/background.svgz",
+               f"{theme}/{folder}widgets/background.svg", opacity)
     tasks(f"{theme}/widgets/tasks.svg")
     with open(f"{theme}/metadata.json", "w") as file:
         json.dump({"KPlugin": {"Id": "adcode", "Name": "Adcode", "Version": "1"}, "X-Plasma-API": "5.0"}, file)
