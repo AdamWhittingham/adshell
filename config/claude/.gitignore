@@ -1,0 +1,17 @@
+# ~/.claude can point at this folder, so Claude Code writes logins, history and
+# transcripts here. Ignore everything, then allow only what we share.
+/*
+
+!/.gitignore
+!/CLAUDE.md
+!/statusline-command.sh
+!/.claude-plugin/
+
+# Our skills (but not the ones Claude syncs from the account)
+!/skills/
+/skills/synced/
+
+# Our mods: add a line for each new one
+!/plugins/
+/plugins/*
+!/plugins/workstreams-pane/
