@@ -114,7 +114,7 @@ qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
 # To draw them again (after a colour change), delete them and run this script.
 # The style is flat, tiltshift, terrain or terrain,tiltshift. The highlight is
 # "shore" or heights such as 1500m. See interlaken.py
-style=${WALLPAPER_STYLE:-terrain}
+style=${WALLPAPER_STYLE:-terrain,tiltshift}
 highlight=${WALLPAPER_HIGHLIGHT:-1500m}
 suffix=""
 [ "$style" = flat ] || suffix="-$style"
