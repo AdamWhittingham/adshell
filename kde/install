@@ -10,7 +10,7 @@ echo "Setting up KDE"
 
 # Theme: the Adcode colour scheme is EmeraldDark (from the CachyOS
 # cachyos-emerald-kde-theme-git package) with the navy and slate blues of the
-# Ghostty theme and wallpaper, and a vibrant green accent
+# Ghostty theme and wallpaper, white and grey text, and a green accent
 if [ -f /usr/share/color-schemes/EmeraldDark.colors ]; then
   scheme=~/.local/share/color-schemes/Adcode.colors
   mkdir -p "$(dirname "$scheme")"
@@ -28,6 +28,15 @@ if [ -f /usr/share/color-schemes/EmeraldDark.colors ]; then
   set_scheme Button "" BackgroundAlternate 47,52,72
   set_scheme Complementary "" BackgroundNormal 10,14,26
   set_scheme Tooltip "" BackgroundNormal 35,40,60
+  # Emerald has green text; keep the green for the accent only
+  for group in Button Complementary Header Tooltip View Window; do
+    set_scheme $group "" ForegroundNormal 231,233,238
+    set_scheme $group "" ForegroundInactive 139,146,163
+  done
+  set_scheme Header Inactive ForegroundNormal 231,233,238
+  set_scheme Header Inactive ForegroundInactive 139,146,163
+  kwriteconfig6 --file "$scheme" --group WM --key activeForeground 231,233,238
+  kwriteconfig6 --file "$scheme" --group WM --key inactiveForeground 139,146,163
   kwriteconfig6 --file "$scheme" --group General --key Name Adcode
   kwriteconfig6 --file "$scheme" --group WM --key activeBackground 17,22,39
   kwriteconfig6 --file "$scheme" --group WM --key inactiveBackground 10,14,26
