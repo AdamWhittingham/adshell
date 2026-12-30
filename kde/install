@@ -98,7 +98,8 @@ tasks.writeConfig("launchers", [
   "applications:systemsettings.desktop",
   "preferred://filemanager",
   "preferred://browser",
-  "applications:com.mitchellh.ghostty.desktop"
+  "applications:com.mitchellh.ghostty.desktop",
+  "applications:steam.desktop"
 ])
 ' >/dev/null
 
