@@ -1,0 +1,11 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.adcode.workspaces",
+    "Name": "Adcode workspaces",
+    "Description": "A dot for each virtual desktop, with a longer one for the current desktop",
+    "Icon": "virtual-desktops",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

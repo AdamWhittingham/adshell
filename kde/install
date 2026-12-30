@@ -62,9 +62,10 @@ plasma-apply-desktoptheme adcode >/dev/null
 mkdir -p ~/.local/share/icons ~/.local/share/plasma/plasmoids
 ln -sfn ~/.adshell/kde/icons/adcode ~/.local/share/icons/adcode
 /usr/lib/plasma-changeicons adcode >/dev/null
-# The clock and system readings widgets for the desktop
+# The clock, system readings and workspace widgets
 ln -sfn ~/.adshell/kde/adcode-clock ~/.local/share/plasma/plasmoids/org.adcode.clock
 ln -sfn ~/.adshell/kde/adcode-stats ~/.local/share/plasma/plasmoids/org.adcode.stats
+ln -sfn ~/.adshell/kde/adcode-workspaces ~/.local/share/plasma/plasmoids/org.adcode.workspaces
 
 # Animations
 set_kde kdeglobals KDE AnimationDurationFactor 0.25
@@ -95,6 +96,14 @@ qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript adcode-snap >
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
 
 "$(dirname "$0")/ssh-agent"
+
+# Four workspaces. Meta+Ctrl+arrows and Meta+F1 to F4 switch between them
+vdm="org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager"
+count=$(busctl --user get-property $vdm count | cut -d' ' -f2)
+while [ "$count" -lt 4 ]; do
+  count=$((count + 1))
+  busctl --user call $vdm createDesktop us "$count" "Desktop $count" >/dev/null
+done
 
 # Layout: the status pill, the dock and the desktop widgets. This replaces all panels
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
