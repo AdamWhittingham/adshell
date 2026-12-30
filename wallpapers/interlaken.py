@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Draws a contour map of the valley around Interlaken as a wallpaper.
 
-Usage: interlaken.py [--style STYLE] OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
+Usage: interlaken.py [--style STYLE] [--highlight HEIGHTS] OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
 STYLE is one of:
   flat       lines on a subtle gradient (the default)
   tiltshift  sharp where the two lakes meet, blurred and darker further away
   terrain    light and shadow on the hills, lit from the north-west
+HEIGHTS are the lines to draw in green, separated by commas: "shore" for the
+lake shores (the default), or a height above sea level in m or ft, such as
+650m. The shores are then grey, unless "shore" is in the list too. The lakes
+are at about 560 m. The lakes are always filled as flat, darker shapes.
 Writes OUT_DIR/interlaken-WIDTHxHEIGHT.png for each size, with -STYLE added to
 the name if the style is not flat.
 """
@@ -16,7 +20,7 @@ import urllib.request
 
 import matplotlib
 import numpy as np
-from PIL import Image, ImageColor, ImageFilter
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -31,7 +35,9 @@ TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png
 BACKGROUND_TOP, BACKGROUND_BOTTOM = "#0b0c0f", "#06070b"
 LINE, INDEX_LINE, GREEN = "#2b2c32", "#47484e", "#558b76"
 LINE_STEP, INDEX_STEP = 75, 300  # metres
-LAKE_LEVEL = 566  # metres, drawn in green
+LAKE_LEVELS = 557, 560  # Lake Thun and Lake Brienz, as the height data has them
+LAKE_FILL = "#050609"
+LAKE_POINTS = (46.695, 7.720), (46.727, 7.970)  # a point in the middle of each lake
 
 
 def tile_position(lat, lon):
@@ -83,11 +89,11 @@ def contours(dem, width, height, levels, colour, line_width):
     return Image.open(buffer).convert("RGBA")
 
 
-def focus_position():
-    """Returns FOCUS as fractions of the width and height of the area."""
+def position(lat, lon):
+    """Returns a place as fractions of the width and height of the area."""
     left, top = tile_position(NORTH, WEST)
     right, bottom = tile_position(SOUTH, EAST)
-    x, y = tile_position(*FOCUS)
+    x, y = tile_position(lat, lon)
     return (x - left) / (right - left), (y - top) / (bottom - top)
 
 
@@ -139,36 +145,86 @@ def background(width, height):
     return Image.fromarray((rows + noise).astype(np.uint8)).convert("RGBA")
 
 
-def draw(dem, width, height, style="flat"):
+def highlight(image, line):
+    """Draws a green line with a soft glow onto the image."""
+    # Blur only the alpha, because the clear pixels are white and turn the glow grey
+    glow = Image.new("RGBA", line.size, GREEN)
+    glow.putalpha(line.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda a: int(a * 0.4)))
+    image.alpha_composite(glow)
+    image.alpha_composite(line)
+
+
+def lake_mask(dem):
+    """Returns where the lakes are. The data gives each one a single height."""
+    water = np.logical_or.reduce([np.abs(dem - level) < 0.3 for level in LAKE_LEVELS])
+    mask = Image.fromarray(water.astype(np.uint8) * 255)
+    # Remove specks of low ground, then close small holes in the lakes
+    for f in (ImageFilter.MinFilter(5), ImageFilter.MaxFilter(5), ImageFilter.MaxFilter(5), ImageFilter.MinFilter(5)):
+        mask = mask.filter(f)
+    # Keep only the water that joins a lake, not stray pieces of river
+    for point in LAKE_POINTS:
+        x, y = position(*point)
+        ImageDraw.floodfill(mask, (int(x * mask.width), int(y * mask.height)), 128)
+    return (np.asarray(mask) == 128).astype(np.float32)
+
+
+def parse_heights(text):
+    """Turns "shore,650m" into ["shore", 650.0]: heights in metres."""
+    result = []
+    for item in text.split(","):
+        if item == "shore":
+            result.append(item)
+            continue
+        unit = "ft" if item.endswith("ft") else "m"
+        try:
+            value = float(item.removesuffix(unit))
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"not a height: {item}")
+        if unit == "ft":
+            value *= 0.3048
+        if value <= max(LAKE_LEVELS):
+            raise argparse.ArgumentTypeError(f"not above the lakes: {item}")
+        result.append(value)
+    return result
+
+
+def draw(dem, width, height, style="flat", highlights=("shore",)):
     # Crop to the screen's shape about the centre, then smooth so that the
     # lines are soft curves and not pixel steps
+    water = lake_mask(dem)  # before the crop, which can cut off a lake point
     h, w = dem.shape
-    focus_x, focus_y = focus_position()
+    focus_x, focus_y = position(*FOCUS)
     if w / h > width / height:
         crop = int(h * width / height)
-        dem = dem[:, (w - crop) // 2:(w - crop) // 2 + crop]
+        dem, water = (a[:, (w - crop) // 2:(w - crop) // 2 + crop] for a in (dem, water))
         focus_x = (focus_x * w - (w - crop) // 2) / crop
     else:
         crop = int(w * height / width)
-        dem = dem[(h - crop) // 2:(h - crop) // 2 + crop, :]
+        dem, water = (a[(h - crop) // 2:(h - crop) // 2 + crop, :] for a in (dem, water))
         focus_y = (focus_y * h - (h - crop) // 2) / crop
     # Ground distance between pixels of the half-size image used below
     ground = 40075016 * math.cos(math.radians(FOCUS[0])) / (256 * 2 ** ZOOM)
     metres_per_pixel = ground * dem.shape[1] / (width // 2)
+    water = Image.fromarray(water, mode="F")
+    water = blur(np.asarray(water.resize((width // 2, height // 2), Image.BICUBIC), dtype=np.float64), 2)
     small = Image.fromarray(dem.astype(np.float32), mode="F")
     dem = blur(np.asarray(small.resize((width // 2, height // 2), Image.BICUBIC), dtype=np.float64), 3)
 
     image = background(width, height)
     if style == "terrain":
         image = add_relief(image, hillshade(dem, width, height, metres_per_pixel))
+    fill = np.clip((water - 0.3) / 0.4, 0, 1)
+    fill = Image.fromarray((fill * 255).astype(np.uint8)).resize((width, height), Image.BICUBIC)
+    image.paste(LAKE_FILL, (0, 0), fill)
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, LINE_STEP), LINE, 0.9))
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, INDEX_STEP), INDEX_LINE, 1.4))
-    lake = contours(dem, width, height, [LAKE_LEVEL], GREEN, 2.2)
-    # Blur only the alpha, because the clear pixels are white and turn the glow grey
-    glow = Image.new("RGBA", (width, height), GREEN)
-    glow.putalpha(lake.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda a: int(a * 0.4)))
-    image.alpha_composite(glow)
-    image.alpha_composite(lake)
+    if "shore" not in highlights:
+        image.alpha_composite(contours(water, width, height, [0.5], INDEX_LINE, 1.4))
+    for level in highlights:
+        if level == "shore":
+            highlight(image, contours(water, width, height, [0.5], GREEN, 2.2))
+        else:
+            highlight(image, contours(dem, width, height, [level], GREEN, 2.2))
     image = image.convert("RGB")
     if style == "tiltshift":
         image = tilt_shift(image, focus_x, focus_y)
@@ -178,6 +234,7 @@ def draw(dem, width, height, style="flat"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--style", choices=STYLES, default="flat")
+    parser.add_argument("--highlight", type=parse_heights, default=["shore"], metavar="HEIGHTS")
     parser.add_argument("out_dir")
     parser.add_argument("sizes", nargs="+", metavar="WIDTHxHEIGHT")
     args = parser.parse_args()
@@ -185,4 +242,4 @@ if __name__ == "__main__":
     dem = heights()
     for size in args.sizes:
         width, height = map(int, size.split("x"))
-        draw(dem, width, height, args.style).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")
+        draw(dem, width, height, args.style, args.highlight).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")
