@@ -112,6 +112,10 @@ qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
 # Wallpaper: a contour map of Interlaken for each screen. The images are in
 # the repo; interlaken.py draws one only for a screen size that has none.
 # To draw them again (after a colour change), delete them and run this script.
+# The style is flat, tiltshift or terrain, e.g. WALLPAPER_STYLE=terrain
+style=${WALLPAPER_STYLE:-flat}
+suffix=""
+[ "$style" = flat ] || suffix="-$style"
 wallpapers=~/.adshell/wallpapers
 sizes=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
 print(desktops().filter(d => d.screen >= 0).map(d => {
@@ -119,17 +123,17 @@ print(desktops().filter(d => d.screen >= 0).map(d => {
 }).join(" "))')
 new_sizes=""
 for size in $sizes; do
-  [ -f "$wallpapers/interlaken-$size.png" ] || new_sizes="$new_sizes $size"
+  [ -f "$wallpapers/interlaken-$size$suffix.png" ] || new_sizes="$new_sizes $size"
 done
 if [ -n "$new_sizes" ]; then
   missing=$(pacman -T python-matplotlib python-numpy python-pillow)
   [ -n "$missing" ] && sudo pacman -S --needed $missing
-  python3 "$wallpapers/interlaken.py" "$wallpapers" $new_sizes
+  python3 "$wallpapers/interlaken.py" --style "$style" "$wallpapers" $new_sizes
 fi
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
 desktops().filter(d => d.screen >= 0).forEach(d => {
   const g = screenGeometry(d.screen)
   d.wallpaperPlugin = 'org.kde.image'
   d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']
-  d.writeConfig('Image', 'file://$wallpapers/interlaken-' + g.width + 'x' + g.height + '.png')
+  d.writeConfig('Image', 'file://$wallpapers/interlaken-' + g.width + 'x' + g.height + '$suffix.png')
 })" >/dev/null

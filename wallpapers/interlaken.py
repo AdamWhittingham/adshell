@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Draws a contour map of the valley around Interlaken as a wallpaper.
 
-Usage: interlaken.py OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
-Writes OUT_DIR/interlaken-WIDTHxHEIGHT.png for each size.
+Usage: interlaken.py [--style STYLE] OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
+STYLE is one of:
+  flat       lines on a subtle gradient (the default)
+  tiltshift  sharp where the two lakes meet, blurred and darker further away
+  terrain    light and shadow on the hills, lit from the north-west
+Writes OUT_DIR/interlaken-WIDTHxHEIGHT.png for each size, with -STYLE added to
+the name if the style is not flat.
 """
+import argparse
 import io
 import math
-import sys
 import urllib.request
 
 import matplotlib
@@ -19,6 +24,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 # Lake Thun to the east end of Lake Brienz, and south to Lauterbrunnen
 NORTH, WEST, SOUTH, EAST = 46.775, 7.60, 46.565, 8.12
 ZOOM = 12
+FOCUS = 46.6855, 7.8585  # Interlaken, between the two lakes
+STYLES = ("flat", "tiltshift", "terrain")
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
 BACKGROUND_TOP, BACKGROUND_BOTTOM = "#0b0c0f", "#06070b"
@@ -76,6 +83,54 @@ def contours(dem, width, height, levels, colour, line_width):
     return Image.open(buffer).convert("RGBA")
 
 
+def focus_position():
+    """Returns FOCUS as fractions of the width and height of the area."""
+    left, top = tile_position(NORTH, WEST)
+    right, bottom = tile_position(SOUTH, EAST)
+    x, y = tile_position(*FOCUS)
+    return (x - left) / (right - left), (y - top) / (bottom - top)
+
+
+def smoothstep(value, start, end):
+    t = np.clip((value - start) / (end - start), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def hillshade(dem, width, height, metres_per_pixel):
+    """Returns how much lighter or darker than flat ground each pixel is."""
+    dy, dx = np.gradient(dem, metres_per_pixel)
+    dx, dy = dx * 1.6, dy * 1.6  # exaggerate the slopes
+    east, south, up = -0.5, -0.5, math.sqrt(0.5)  # towards the sun
+    shade = (-dx * east - dy * south + up) / np.sqrt(dx ** 2 + dy ** 2 + 1) - up
+    image = Image.fromarray(shade.astype(np.float32), mode="F")
+    return np.asarray(image.resize((width, height), Image.BICUBIC))
+
+
+def add_relief(image, shade):
+    """Lifts the dark background a little, so that there is room for shadows."""
+    pixels = np.asarray(image.convert("RGB"), dtype=np.float64)
+    light = 7 + np.where(shade > 0, shade * 110, shade * 16)
+    pixels = np.clip(pixels + light[..., None], 0, 255)
+    return Image.fromarray(pixels.astype(np.uint8)).convert("RGBA")
+
+
+def tilt_shift(image, focus_x, focus_y):
+    """Blurs and darkens the image further from the focus point."""
+    width, height = image.size
+    scale = min(width, height) / 1440
+    y, x = np.mgrid[0:height, 0:width]
+    # An ellipse, wider than it is tall, in units of the shorter side
+    distance = np.hypot((x - focus_x * width) / 1.6, y - focus_y * height) / min(width, height)
+    result = image
+    for radius, start, end in ((2.5, 0.12, 0.3), (7, 0.3, 0.65)):
+        mask = Image.fromarray((smoothstep(distance, start, end) * 255).astype(np.uint8))
+        result = Image.composite(image.filter(ImageFilter.GaussianBlur(radius * scale)), result, mask)
+    shadow = 1 - 0.55 * smoothstep(distance, 0.2, 0.9)
+    pixels = np.asarray(result, dtype=np.float64) * shadow[..., None]
+    noise = np.random.default_rng(1).random((height, width, 1))  # hides banding
+    return Image.fromarray(np.clip(pixels + noise, 0, 255).astype(np.uint8))
+
+
 def background(width, height):
     """Returns a vertical gradient, with noise so that it has no visible bands."""
     top, bottom = (np.array(ImageColor.getrgb(c)) for c in (BACKGROUND_TOP, BACKGROUND_BOTTOM))
@@ -84,20 +139,28 @@ def background(width, height):
     return Image.fromarray((rows + noise).astype(np.uint8)).convert("RGBA")
 
 
-def draw(dem, width, height):
+def draw(dem, width, height, style="flat"):
     # Crop to the screen's shape about the centre, then smooth so that the
     # lines are soft curves and not pixel steps
     h, w = dem.shape
+    focus_x, focus_y = focus_position()
     if w / h > width / height:
         crop = int(h * width / height)
         dem = dem[:, (w - crop) // 2:(w - crop) // 2 + crop]
+        focus_x = (focus_x * w - (w - crop) // 2) / crop
     else:
         crop = int(w * height / width)
         dem = dem[(h - crop) // 2:(h - crop) // 2 + crop, :]
+        focus_y = (focus_y * h - (h - crop) // 2) / crop
+    # Ground distance between pixels of the half-size image used below
+    ground = 40075016 * math.cos(math.radians(FOCUS[0])) / (256 * 2 ** ZOOM)
+    metres_per_pixel = ground * dem.shape[1] / (width // 2)
     small = Image.fromarray(dem.astype(np.float32), mode="F")
     dem = blur(np.asarray(small.resize((width // 2, height // 2), Image.BICUBIC), dtype=np.float64), 3)
 
     image = background(width, height)
+    if style == "terrain":
+        image = add_relief(image, hillshade(dem, width, height, metres_per_pixel))
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, LINE_STEP), LINE, 0.9))
     image.alpha_composite(contours(dem, width, height, np.arange(600, 4100, INDEX_STEP), INDEX_LINE, 1.4))
     lake = contours(dem, width, height, [LAKE_LEVEL], GREEN, 2.2)
@@ -106,12 +169,20 @@ def draw(dem, width, height):
     glow.putalpha(lake.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda a: int(a * 0.4)))
     image.alpha_composite(glow)
     image.alpha_composite(lake)
-    return image.convert("RGB")
+    image = image.convert("RGB")
+    if style == "tiltshift":
+        image = tilt_shift(image, focus_x, focus_y)
+    return image
 
 
 if __name__ == "__main__":
-    out_dir, sizes = sys.argv[1], sys.argv[2:]
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--style", choices=STYLES, default="flat")
+    parser.add_argument("out_dir")
+    parser.add_argument("sizes", nargs="+", metavar="WIDTHxHEIGHT")
+    args = parser.parse_args()
+    suffix = "" if args.style == "flat" else f"-{args.style}"
     dem = heights()
-    for size in sizes:
+    for size in args.sizes:
         width, height = map(int, size.split("x"))
-        draw(dem, width, height).save(f"{out_dir}/interlaken-{size}.png")
+        draw(dem, width, height, args.style).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")
