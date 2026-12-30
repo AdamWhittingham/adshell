@@ -2,10 +2,12 @@
 """Draws a contour map of the valley around Interlaken as a wallpaper.
 
 Usage: interlaken.py [--style STYLE] [--highlight HEIGHTS] OUT_DIR WIDTHxHEIGHT [WIDTHxHEIGHT ...]
-STYLE is one of these, or terrain,tiltshift for both:
+STYLE is one of these, or several such as terrain,tiltshift,lights:
   flat       lines on a subtle gradient (the default)
   tiltshift  sharp where the two lakes meet, blurred and darker further away
   terrain    light and shadow on the hills, lit from the north-west
+  lights     a soft golden light for each building, brighter in the towns
+             (from OpenStreetMap, (c) OpenStreetMap contributors, ODbL)
 HEIGHTS are the lines to draw in green, separated by commas: "shore" for the
 lake shores (the default), or a height above sea level in m or ft, such as
 650m. The shores are then grey, unless "shore" is in the list too. The lakes
@@ -16,7 +18,9 @@ interlaken-2560x1440-terrain-1500m.png
 """
 import argparse
 import io
+import json
 import math
+import urllib.parse
 import urllib.request
 
 import matplotlib
@@ -30,7 +34,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 NORTH, WEST, SOUTH, EAST = 46.775, 7.60, 46.565, 8.12
 ZOOM = 12
 FOCUS = 46.6855, 7.8585  # Interlaken, between the two lakes
-STYLES = ("flat", "tiltshift", "terrain")
+STYLES = ("flat", "tiltshift", "terrain", "lights")
+BUILDINGS = "https://overpass-api.de/api/interpreter"
+LAMP, GLOW = (255, 206, 128), (255, 170, 70)
 TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
 BACKGROUND_TOP, BACKGROUND_BOTTOM = "#0b0c0f", "#06070b"
@@ -65,6 +71,48 @@ def heights():
     dem = np.vstack(rows)
     return dem[int((top - ys[0]) * 256):int((bottom - ys[0]) * 256),
                int((left - xs[0]) * 256):int((right - xs[0]) * 256)]
+
+
+def buildings():
+    """Returns the position of each building, as fractions of the area."""
+    query = f'[out:json][timeout:180];way["building"]({SOUTH},{WEST},{NORTH},{EAST});out center;'
+    request = urllib.request.Request(BUILDINGS, data=urllib.parse.urlencode({"data": query}).encode(),
+                                     headers={"User-Agent": "interlaken-wallpaper"})
+    with urllib.request.urlopen(request, timeout=200) as r:
+        found = json.load(r)["elements"]
+    return [position(e["center"]["lat"], e["center"]["lon"]) for e in found]
+
+
+def crowding(points, width, height, cell):
+    """Returns how built-up the surroundings of each point are, from 0 to 1."""
+    x, y = np.array(points).T
+    bins = height // cell + 1, width // cell + 1
+    counts, _, _ = np.histogram2d(y, x, bins=bins, range=((0, bins[0] * cell), (0, bins[1] * cell)))
+    counts = blur(counts, 1)
+    near = counts[(y // cell).astype(int), (x // cell).astype(int)]
+    return np.clip(np.sqrt(near / np.percentile(near, 85)), 0, 1)
+
+
+def add_lights(image, points):
+    """Adds a lamp at each point, brighter where there are many, with a warm glow."""
+    width, height = image.size
+    scale = min(width, height) / 1440
+    points = [(x, y) for x, y in points if 0 <= x < width and 0 <= y < height]
+    # Draw at three times the size and shrink, so that the lamps are smooth
+    lamps = Image.new("L", (width * 3, height * 3))
+    pen = ImageDraw.Draw(lamps)
+    random = np.random.default_rng(2)
+    for (x, y), busy in zip(points, crowding(points, width, height, max(1, round(20 * scale)))):
+        radius = random.uniform(1.6, 2.6) * scale
+        brightness = min(255, int((35 + 185 * busy) * random.uniform(0.8, 1.15)))
+        pen.ellipse((x * 3 - radius, y * 3 - radius, x * 3 + radius, y * 3 + radius), fill=brightness)
+    lamps = lamps.resize((width, height), Image.LANCZOS)
+    light = np.asarray(image.convert("RGB"), dtype=np.float64) / 255
+    for colour, radius, strength in ((GLOW, 14, 0.9), (GLOW, 4, 0.55), (LAMP, 0, 0.9)):
+        layer = lamps.filter(ImageFilter.GaussianBlur(radius * scale)) if radius else lamps
+        layer = np.clip(np.asarray(layer, dtype=np.float64) / 255 * strength, 0, 1)
+        light = 1 - (1 - light) * (1 - layer[..., None] * np.array(colour) / 255)  # screen blend
+    return Image.fromarray((light * 255).round().astype(np.uint8))
 
 
 def blur(a, sigma):
@@ -197,20 +245,23 @@ def parse_style(text):
     return text
 
 
-def draw(dem, width, height, style="flat", highlights=("shore",)):
+def draw(dem, width, height, style="flat", highlights=("shore",), town=()):
     # Crop to the screen's shape about the centre, then smooth so that the
     # lines are soft curves and not pixel steps
     water = lake_mask(dem)  # before the crop, which can cut off a lake point
     h, w = dem.shape
+    lamps = list(town)
     focus_x, focus_y = position(*FOCUS)
     if w / h > width / height:
         crop = int(h * width / height)
         dem, water = (a[:, (w - crop) // 2:(w - crop) // 2 + crop] for a in (dem, water))
         focus_x = (focus_x * w - (w - crop) // 2) / crop
+        lamps = [((x * w - (w - crop) // 2) / crop, y) for x, y in lamps]
     else:
         crop = int(w * height / width)
         dem, water = (a[(h - crop) // 2:(h - crop) // 2 + crop, :] for a in (dem, water))
         focus_y = (focus_y * h - (h - crop) // 2) / crop
+        lamps = [(x, (y * h - (h - crop) // 2) / crop) for x, y in lamps]
     # Ground distance between pixels of the half-size image used below
     ground = 40075016 * math.cos(math.radians(FOCUS[0])) / (256 * 2 ** ZOOM)
     metres_per_pixel = ground * dem.shape[1] / (width // 2)
@@ -235,6 +286,8 @@ def draw(dem, width, height, style="flat", highlights=("shore",)):
         else:
             highlight(image, contours(dem, width, height, [level], GREEN, 2.2))
     image = image.convert("RGB")
+    if "lights" in style:
+        image = add_lights(image, [(x * width, y * height) for x, y in lamps])
     if "tiltshift" in style:
         image = tilt_shift(image, focus_x, focus_y)
     return image
@@ -254,6 +307,7 @@ if __name__ == "__main__":
     names = [n for n, usual in ((args.style, "flat"), (args.highlight, "shore")) if n != usual]
     suffix = "".join(f"-{n.replace(',', '-')}" for n in names)
     dem = heights()
+    town = buildings() if "lights" in args.style else ()
     for size in args.sizes:
         width, height = map(int, size.split("x"))
-        draw(dem, width, height, args.style, highlights).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")
+        draw(dem, width, height, args.style, highlights, town).save(f"{args.out_dir}/interlaken-{size}{suffix}.png")

@@ -112,9 +112,9 @@ qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
 # Wallpaper: a contour map of Interlaken for each screen. The images are in
 # the repo; interlaken.py draws one only for a screen size that has none.
 # To draw them again (after a colour change), delete them and run this script.
-# The style is flat, tiltshift, terrain or terrain,tiltshift. The highlight is
+# The style is flat, or any of tiltshift, terrain and lights. The highlight is
 # "shore" or heights such as 1500m. See interlaken.py
-style=${WALLPAPER_STYLE:-terrain,tiltshift}
+style=${WALLPAPER_STYLE:-terrain,tiltshift,lights}
 highlight=${WALLPAPER_HIGHLIGHT:-1500m}
 suffix=""
 [ "$style" = flat ] || suffix="-$style"
