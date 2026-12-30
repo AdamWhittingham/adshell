@@ -39,12 +39,15 @@ if [ -f /usr/share/color-schemes/EmeraldDark.colors ]; then
   # The tool changes the colours, but not the setting that System Settings shows
   set_kde kdeglobals General AccentColor 0,229,136
   plasma-apply-colorscheme --accent-color "#00e588" >/dev/null
-  # The Breeze Plasma theme uses the colour scheme for panel backgrounds, but
-  # the Emerald one draws them light grey
-  plasma-apply-desktoptheme default >/dev/null
 else
   echo "  The Emerald theme is not installed, so the colour scheme is not changed"
 fi
+
+# Plasma theme: Breeze (the Emerald one draws panels light grey) with a more
+# modern dock. The tool does nothing if the theme is in use, so change away first
+python3 "$(dirname "$0")/dock-theme.py"
+plasma-apply-desktoptheme default >/dev/null
+plasma-apply-desktoptheme adcode >/dev/null
 
 # Animations
 set_kde kdeglobals KDE AnimationDurationFactor 0.25
@@ -86,7 +89,7 @@ bar.addWidget("org.kde.plasma.digitalclock")
 
 const dock = new Panel
 dock.location = "bottom"
-dock.height = 56
+dock.height = 64
 dock.floating = true
 dock.alignment = "center"
 dock.lengthMode = "fit"
