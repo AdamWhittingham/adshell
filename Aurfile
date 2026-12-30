@@ -1,6 +1,9 @@
 # Packages for Arch based systems which are only in the AUR, installed with paru.
 # One package per line. This mirrors the Brewfile where pacman has no package.
 
+# Passwords
+1password
+
 # Dev tools
 asdf-vm
 
