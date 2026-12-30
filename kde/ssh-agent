@@ -1,0 +1,43 @@
+#!/bin/sh
+# SSH keys on Plasma. When the 1Password SSH agent is on, it holds the keys.
+# Until then the standard ssh-agent does, and ksshaskpass asks for each key's
+# passphrase when you log in (it can keep the passphrases in KWallet).
+# Safe to run again: run it after you turn on the 1Password agent.
+
+env_file=~/.config/plasma-workspace/env/ssh-agent.sh
+mkdir -p ~/.config/plasma-workspace/env ~/.config/autostart
+
+# The socket only exists while 1Password runs, so also keep an earlier choice
+if [ -S ~/.1password/agent.sock ] || grep -qs 1password "$env_file"; then
+  echo "Using the 1Password SSH agent (log out and in to apply)"
+  cat > "$env_file" <<'SH'
+export SSH_AUTH_SOCK="$HOME/.1password/agent.sock"
+SH
+  rm -f ~/.config/autostart/ssh-add.desktop
+  cat > ~/.config/autostart/1password.desktop <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=1Password
+Exec=1password --silent
+DESKTOP
+  exit
+fi
+
+echo "Using the standard ssh-agent (for 1Password, turn on its SSH agent and run $0)"
+missing=$(pacman -T ksshaskpass)
+[ -n "$missing" ] && sudo pacman -S --needed $missing
+cat > "$env_file" <<'SH'
+export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+export SSH_ASKPASS=/usr/bin/ksshaskpass
+export SSH_ASKPASS_REQUIRE=prefer
+SH
+keys=$(ls ~/.ssh/id_* 2>/dev/null | grep -v '\.pub$' | tr '\n' ' ')
+if [ -n "$keys" ]; then
+  cat > ~/.config/autostart/ssh-add.desktop <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Add SSH keys
+Exec=ssh-add -q $keys
+X-KDE-autostart-phase=2
+DESKTOP
+fi
