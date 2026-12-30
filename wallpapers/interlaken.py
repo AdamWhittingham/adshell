@@ -109,7 +109,7 @@ def hillshade(dem, width, height, metres_per_pixel):
 def add_relief(image, shade):
     """Lifts the dark background a little, so that there is room for shadows."""
     pixels = np.asarray(image.convert("RGB"), dtype=np.float64)
-    light = 7 + np.where(shade > 0, shade * 110, shade * 16)
+    light = 4 + np.where(shade > 0, shade * 70, shade * 12)
     pixels = np.clip(pixels + light[..., None], 0, 255)
     return Image.fromarray(pixels.astype(np.uint8)).convert("RGBA")
 

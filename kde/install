@@ -112,8 +112,8 @@ qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
 # Wallpaper: a contour map of Interlaken for each screen. The images are in
 # the repo; interlaken.py draws one only for a screen size that has none.
 # To draw them again (after a colour change), delete them and run this script.
-# The style is flat, tiltshift or terrain, e.g. WALLPAPER_STYLE=terrain
-style=${WALLPAPER_STYLE:-flat}
+# The style is flat, tiltshift or terrain, e.g. WALLPAPER_STYLE=flat
+style=${WALLPAPER_STYLE:-terrain}
 suffix=""
 [ "$style" = flat ] || suffix="-$style"
 wallpapers=~/.adshell/wallpapers
