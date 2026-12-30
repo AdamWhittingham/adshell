@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Writes the Adcode Plasma theme, which gives the dock a transparent rounded
-background and short lines under open apps. Everything else, including the top
-bar, falls back to Breeze.
+"""Writes the Adcode Plasma theme. It gives the dock a transparent rounded
+background and short lines under open apps, and gives KRunner and the other
+pop-ups a rounded background. Everything else, including the top bar, falls
+back to Breeze.
 
-Usage: dock-theme.py [data dir]  (default: ~/.local/share)
+Usage: plasma-theme.py [data dir]  (default: ~/.local/share)
 """
 
 import gzip
@@ -19,6 +20,8 @@ ACCENT = "#00e588"
 RADIUS = 14
 OPACITY = 0.22
 PADDING = 6
+# Folder: opacity of pop-ups. "translucent" is used when the background is blurred
+DIALOG_OPACITY = {"": 0.95, "translucent/": 0.8}
 LINE = 5  # width of the line under an open app
 FOCUS_LINE = 16
 
@@ -76,6 +79,22 @@ def panel(source, destination):
     tree.write(destination)
 
 
+def dialog(source, destination, opacity):
+    """Rounds the background of KRunner and the other pop-ups."""
+    tree = load(source)
+    root = tree.getroot()
+    names = ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright")
+    frame = {prefix + name for prefix in ("", "mask-") for name in names}
+    for parent in list(root.iter()):
+        for child in list(parent):
+            if child.get("id") in frame:
+                parent.remove(child)
+    rounded_frame(root, "", "ColorScheme-Background", opacity, 0, 200)
+    rounded_frame(root, "mask-", "ColorScheme-Text", 1, 100, 200)  # blur area
+    stretch(root)
+    tree.write(destination)
+
+
 def tasks(destination):
     """Replaces the highlight boxes on the task icons with lines."""
     tree = load(f"{BASE}/widgets/tasks.svgz")
@@ -114,6 +133,9 @@ def build(data_dir):
     for folder in ("widgets", "translucent/widgets"):
         os.makedirs(f"{theme}/{folder}", exist_ok=True)
         panel(f"{BASE}/{folder}/panel-background.svgz", f"{theme}/{folder}/panel-background.svg")
+    for folder, opacity in DIALOG_OPACITY.items():
+        os.makedirs(f"{theme}/{folder}dialogs", exist_ok=True)
+        dialog(f"{BASE}/{folder}dialogs/background.svgz", f"{theme}/{folder}dialogs/background.svg", opacity)
     tasks(f"{theme}/widgets/tasks.svg")
     with open(f"{theme}/metadata.json", "w") as file:
         json.dump({"KPlugin": {"Id": "adcode", "Name": "Adcode", "Version": "1"}, "X-Plasma-API": "5.0"}, file)

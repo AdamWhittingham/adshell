@@ -44,8 +44,8 @@ else
 fi
 
 # Plasma theme: Breeze (the Emerald one draws panels light grey) with a more
-# modern dock. The tool does nothing if the theme is in use, so change away first
-python3 "$(dirname "$0")/dock-theme.py"
+# modern dock and pop-ups. The tool does nothing if the theme is in use, so change away first
+python3 "$(dirname "$0")/plasma-theme.py"
 plasma-apply-desktoptheme default >/dev/null
 plasma-apply-desktoptheme adcode >/dev/null
 
@@ -56,6 +56,13 @@ set_kde kdeglobals KDE AnimationDurationFactor 0.25
 set_kde kxkbrc Layout ResetOldOptions true
 set_kde kxkbrc Layout Options caps:ctrl_shifted_capslock
 set_kde kcminputrc Keyboard RepeatDelay 450
+
+# KRunner: in the middle of the screen, and on Meta+Space as well as its usual
+# keys. The numbers are Alt+Space, Alt+F2, the Search key and Meta+Space
+kwriteconfig6 --notify --file krunnerrc --group General --key FreeFloating --type bool true
+busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
+  setForeignShortcut asai 4 org.kde.krunner.desktop _launch KRunner KRunner \
+  4 134217760 150994993 16777362 268435488 >/dev/null
 
 # Window snapping: Meta+arrow works like Rectangle on macOS. Press it again to
 # change the size (half, third, two thirds). The keys are taken from KWin's own
