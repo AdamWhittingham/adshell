@@ -1,0 +1,11 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.adcode.stats",
+    "Name": "Adcode stats",
+    "Description": "One quiet line of CPU, memory and network readings",
+    "Icon": "utilities-system-monitor",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

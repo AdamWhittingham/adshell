@@ -1,5 +1,6 @@
 // Plasma desktop script, run by kde/install: a status pill at the top right, a
-// dock at the bottom and a clock on the main screen. Replaces all panels.
+// dock at the bottom, a clock on the main screen and system readings at the
+// bottom of a portrait screen. Replaces all panels.
 panels().forEach(p => p.remove())
 
 const pill = new Panel
@@ -36,3 +37,10 @@ tasks.writeConfig("launchers", [
 desktops().forEach(d => d.widgets("org.adcode.clock").forEach(w => w.remove()))
 desktops().filter(d => d.screen === 0).forEach(d =>
   d.addWidget("org.adcode.clock", 96, 80, 560, 272))
+
+desktops().forEach(d => d.widgets("org.adcode.stats").forEach(w => w.remove()))
+desktops().filter(d => d.screen >= 0).forEach(d => {
+  const g = screenGeometry(d.screen)
+  if (g.height > g.width)
+    d.addWidget("org.adcode.stats", (g.width - 880) / 2, g.height - 176, 880, 80)
+})

@@ -62,8 +62,9 @@ plasma-apply-desktoptheme adcode >/dev/null
 mkdir -p ~/.local/share/icons ~/.local/share/plasma/plasmoids
 ln -sfn ~/.adshell/kde/icons/adcode ~/.local/share/icons/adcode
 /usr/lib/plasma-changeicons adcode >/dev/null
-# The clock widget for the desktop
+# The clock and system readings widgets for the desktop
 ln -sfn ~/.adshell/kde/adcode-clock ~/.local/share/plasma/plasmoids/org.adcode.clock
+ln -sfn ~/.adshell/kde/adcode-stats ~/.local/share/plasma/plasmoids/org.adcode.stats
 
 # Animations
 set_kde kdeglobals KDE AnimationDurationFactor 0.25
@@ -95,7 +96,7 @@ qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
 
 "$(dirname "$0")/ssh-agent"
 
-# Layout: the status pill, the dock and the clock. This replaces all panels
+# Layout: the status pill, the dock and the desktop widgets. This replaces all panels
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
   "$(cat "$(dirname "$0")/layout.js")" >/dev/null
 
