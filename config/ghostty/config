@@ -9,3 +9,8 @@ font-family = Symbols Nerd Font
 adjust-cell-height = 20%
 
 theme = adcode
+
+# Join the "system" tmux session, or create it. The extra PATH entries are for
+# Homebrew on macOS. To start without tmux (safe mode):
+#   ghostty --config-default-files=false
+command = /bin/sh -c 'PATH="$PATH:/opt/homebrew/bin:/usr/local/bin" exec tmux new-session -A -s system'
