@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Writes the Adcode Plasma theme. It removes the background of the dock, draws
 short lines under open apps, and gives the status pill (the top panel), the
-desktop widgets, KRunner and the other pop-ups a rounded background. Everything
-else falls back to Breeze.
+desktop widgets, KRunner and the other pop-ups a rounded, neutral background.
+Highlights and focused search fields are grey instead of the accent colour.
+Everything else falls back to Breeze.
 
 Usage: plasma-theme.py [data dir]  (default: ~/.local/share)
 """
@@ -19,8 +20,9 @@ BASE = "/usr/share/plasma/desktoptheme/default"
 ACCENT = "#00e588"
 RADIUS = 14
 PILL_OPACITY = 0.55
-WIDGET_OPACITY = {"": 0.8, "translucent/": 0.6}
+WIDGET_OPACITY = {"": 0.7, "translucent/": 0.45}
 PADDING = 6
+NEUTRAL = "#121419"  # pop-ups and widgets: darker and less blue than the windows
 # Folder: opacity of pop-ups. "translucent" is used when the background is blurred
 DIALOG_OPACITY = {"": 0.95, "translucent/": 0.8}
 LINE = 5  # width of the line under an open app
@@ -66,7 +68,10 @@ def rounded_frame(root, prefix, colour, opacity, x, y):
     }
     for name, (px, py, shape) in parts.items():
         group = add(root, "g", id=prefix + name, transform=f"translate({x + px} {y + py})")
-        add(group, "path", d=shape, class_=colour, fill="currentColor", fill_opacity=opacity)
+        if colour.startswith("#"):
+            add(group, "path", d=shape, fill=colour, fill_opacity=opacity)
+        else:
+            add(group, "path", d=shape, class_=colour, fill="currentColor", fill_opacity=opacity)
 
 
 def panel(source, destination):
@@ -100,13 +105,43 @@ def dialog(source, destination, opacity):
         for child in list(parent):
             if child.get("id") in frame:
                 parent.remove(child)
-    rounded_frame(root, "", "ColorScheme-Background", opacity, 0, 200)
+    rounded_frame(root, "", NEUTRAL, opacity, 0, 200)
     rounded_frame(root, "mask-", "ColorScheme-Text", 1, 100, 200)  # blur area
     if blurred:
-        rounded_frame(root, "blurred-", "ColorScheme-Background", opacity, 0, 600)
+        rounded_frame(root, "blurred-", NEUTRAL, opacity, 0, 600)
         rounded_frame(root, "blurred-mask-", "ColorScheme-Text", 1, 100, 600)
     stretch(root)
     tree.write(destination)
+
+
+def highlight(destination):
+    """Makes the selected row in lists a soft tile with no outline."""
+    tree = load(f"{BASE}/widgets/viewitem.svgz")
+    root = tree.getroot()
+    states = {"hover": 0.08, "selected": 0.1, "selected+hover": 0.13}
+    names = ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright")
+    frame = {f"{state}-{name}" for state in states for name in names}
+    for parent in list(root.iter()):
+        for child in list(parent):
+            if child.get("id") in frame:
+                parent.remove(child)
+    for index, (state, opacity) in enumerate(states.items()):
+        for row, row_name in enumerate(("top", "", "bottom")):
+            for column, column_name in enumerate(("left", "", "right")):
+                name = (row_name + column_name) or "center"
+                group = add(root, "g", id=f"{state}-{name}", transform=f"translate({column * 10} {300 + index * 40 + row * 10})")
+                add(group, "rect", width=10, height=10, fill="#ffffff", fill_opacity=opacity)
+    stretch(root)
+    tree.write(destination)
+
+
+def search_field(destination):
+    """Draws the outline of a focused or hovered text field in grey."""
+    svg = gzip.open(f"{BASE}/widgets/lineedit.svgz").read().decode()
+    for name in ("ColorScheme-ViewFocus", "ColorScheme-ViewHover"):
+        svg = svg.replace(f'class="{name}"', 'class="ColorScheme-Frame"')
+    with open(destination, "w") as file:
+        file.write(svg)
 
 
 def tasks(destination):
@@ -153,6 +188,8 @@ def build(data_dir):
     for folder, opacity in WIDGET_OPACITY.items():
         dialog(f"{BASE}/widgets/background.svgz" if not folder else f"{BASE}/{folder}widgets/background.svgz",
                f"{theme}/{folder}widgets/background.svg", opacity)
+    highlight(f"{theme}/widgets/viewitem.svg")
+    search_field(f"{theme}/widgets/lineedit.svg")
     tasks(f"{theme}/widgets/tasks.svg")
     with open(f"{theme}/metadata.json", "w") as file:
         json.dump({"KPlugin": {"Id": "adcode", "Name": "Adcode", "Version": "1"}, "X-Plasma-API": "5.0"}, file)
