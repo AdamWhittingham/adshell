@@ -36,6 +36,10 @@ tldr
 tree
 wl-clipboard
 
+# Music
+# Downloads and updates the official Spotify client on first run
+spotify-launcher
+
 # Remote desktop
 freerdp
 remmina
