@@ -63,12 +63,18 @@ install_dependencies_via_brew() {
 
   gum spin --title "Installing favourite apps" -- brew bundle --no-lock -v
 
-  echo 'What other apps templates would you like to install?'
-  echo '(Use space to select, press return when done)'
-  ADDS=$(gum choose --no-limit "personal" "work" )
-  for add in $ADDS; do
+  choose_profiles
+
+  for add in $PROFILES; do
     gum spin --title "Installing $add apps" -- brew bundle --no-lock --file=Brewfile.${add}
   done
+}
+
+# Sets PROFILES, which selects the extra Brewfiles and Claude plugins
+choose_profiles() {
+  echo 'Which profiles is this machine for?'
+  echo '(Use space to select, press return when done)'
+  PROFILES=$(gum choose --no-limit "personal" "work" )
 }
 
 setup_git(){
@@ -194,12 +200,27 @@ setup_claude(){
     ln -sfn "$skill" ~/.claude/skills/
   done
 
-  claude plugin marketplace add honeycombio/agent-skill
-  claude plugin install honeycomb
+  claude plugin marketplace add anthropics/claude-plugins-official
+  claude plugin install ruby-lsp@claude-plugins-official
+  claude plugin install typescript-lsp@claude-plugins-official
 
   # Mods in config/claude/plugins are read from this folder, so edits need only /reload-plugins
   claude plugin marketplace add ~/.adshell/config/claude
   claude plugin install workstreams-pane@adshell
+
+  for profile in $PROFILES; do
+    install_claude_plugins_$profile
+  done
+}
+
+install_claude_plugins_personal(){
+  claude plugin marketplace add heydamir/unslop
+  claude plugin install unslop@heydamir
+}
+
+install_claude_plugins_work(){
+  claude plugin marketplace add honeycombio/agent-skill
+  claude plugin install honeycomb
 }
 
 update_terminfo(){
@@ -241,6 +262,8 @@ cleanup() {
 trap cleanup EXIT
 
 install_dependencies
+# brew asks earlier, as it needs the answer for its Brewfiles
+[ -n "${PROFILES+set}" ] || choose_profiles
 setup_git
 symlink_configs
 setup_claude

@@ -34,6 +34,14 @@ These also rely on [Homebrew](https://brew.sh/) but can be triggered with:
 `make work`
 `make personal`
 
+`install` also asks which of these profiles the machine is for. The answer selects the Claude Code plugins:
+
+* Every machine: `ruby-lsp`, `typescript-lsp` and `workstreams-pane`
+* Personal: `unslop`
+* Work: `honeycomb`
+
+It only adds plugins, so remove unwanted ones with `claude plugin uninstall`.
+
 
 Customisations
 --------------
