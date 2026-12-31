@@ -15,6 +15,7 @@ cask 'proton-mail'
 # Misc
 cask 'affinity'
 cask 'balenaetcher'
+cask 'bambu-studio'
 cask 'steam'
 cask 'vlc'
 
